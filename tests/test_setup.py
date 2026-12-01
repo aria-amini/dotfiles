@@ -136,6 +136,59 @@ grep -q 'chezmoi --source' "$LOG_FILE"
         assert "✓ Dotfiles" not in result.stdout
 
 
+def test_dotfile_apply_failure_names_conflicted_targets(
+    linux: Shell, tmp_path: Path
+) -> None:
+    binary = tmp_path / "bin" / "chezmoi"
+    binary.parent.mkdir()
+    binary.write_text("""#!/usr/bin/env bash
+[[ "$1" == --source && "$2" == "$DOTFILES_DIR" ]] || exit 99
+case "$*" in
+*--error-on-conflict*) exit 1 ;;
+*--dry-run*)
+  printf '.config/foo has changed since chezmoi last wrote it ' >&2
+  printf '(diff/overwrite/all-overwrite/skip/quit)? ' >&2
+  ;;
+*) exit 98 ;;
+esac
+""")
+    binary.chmod(0o755)
+    script = """
+export PATH="$HOME/bin:$PATH"
+if apply_dotfiles; then exit 99; else rc=$?; fi
+[[ $rc == 1 ]]
+"""
+    result = linux(script)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Conflicted targets:" in result.stderr
+    assert "  .config/foo" in result.stderr
+    assert "--skip-conflicts" in result.stderr
+
+
+def test_dotfile_apply_skip_conflicts_reports_skipped_targets(
+    linux: Shell, tmp_path: Path
+) -> None:
+    binary = tmp_path / "bin" / "chezmoi"
+    binary.parent.mkdir()
+    binary.write_text("""#!/usr/bin/env bash
+[[ "$1" == --source && "$2" == "$DOTFILES_DIR" ]] || exit 99
+[[ "${*:3}" == '--no-tty apply' ]] || exit 98
+read -r answer || exit 96
+[[ $answer == s ]] || exit 95
+printf '.config/foo has changed since chezmoi last wrote it ' >&2
+printf '(diff/overwrite/all-overwrite/skip/quit)? ' >&2
+""")
+    binary.chmod(0o755)
+    script = """
+export PATH="$HOME/bin:$PATH" DOTFILES_SKIP_CONFLICTS=true
+apply_dotfiles
+"""
+    result = linux(script)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Skipped 1 conflicted target(s):" in result.stderr
+    assert "  .config/foo" in result.stderr
+
+
 @pytest.mark.parametrize(
     ("steps", "sections"),
     [
@@ -239,6 +292,12 @@ def test_bootstrap_forwards_optional_steps_in_preview(linux: Shell) -> None:
     assert result.returncode == 0, result.stderr
     assert "Optional steps: t3" in result.stdout
     assert "Skip managed tools: true" in result.stdout
+
+
+def test_bootstrap_previews_skip_conflicts(linux: Shell) -> None:
+    result = linux('bash "$DOTFILES_DIR/bootstrap.sh" --dry-run --yes --skip-conflicts')
+    assert result.returncode == 0, result.stderr
+    assert "[dry-run] Skip conflicted dotfiles targets" in result.stdout
 
 
 @pytest.mark.parametrize("branch", ["", "cleanup"])
