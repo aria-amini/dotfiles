@@ -15,6 +15,10 @@ bash <(curl -fsSL https://raw.githubusercontent.com/aria-amini/dotfiles/main/boo
 
 Windows (PowerShell):
 
+Turn on Developer Mode first (Settings > System > Advanced > For developers).
+Chezmoi links `~/.claude/skills` to `~/.agents/skills`, and Windows lets a normal account create symbolic links only in Developer Mode.
+If `~/.claude/skills` already exists as a folder, move its contents into `~/.agents/skills` and remove it before you apply.
+
 ```powershell
 irm https://raw.githubusercontent.com/aria-amini/dotfiles/main/bootstrap.ps1 | iex
 ```
