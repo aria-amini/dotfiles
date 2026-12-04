@@ -10,6 +10,7 @@ HOSTS = {
     "linux": {"os": "linux", "kernel": {"osrelease": "6.8.0-generic"}},
     "wsl": {"os": "linux", "kernel": {"osrelease": WSL_KERNEL}},
     "mac": {"os": "darwin", "kernel": {}},
+    "windows": {"os": "windows", "kernel": {}},
 }
 
 
@@ -37,7 +38,8 @@ def render(template: str, host: str) -> str:
         ("wsl", "linux", WSL_KERNEL),
         ("linux", "linux", "6.8.0-generic"),
         ("mac", "darwin", ""),
-        ("other", "windows", ""),
+        ("windows", "windows", ""),
+        ("other", "freebsd", ""),
     ],
 )
 def test_host_kind(host: str, os: str, osrelease: str) -> None:
@@ -66,6 +68,16 @@ def test_ignore_rules_follow_the_host(host: str, ignored: dict[str, bool]) -> No
     rules = render(".chezmoiignore", host).split()
     for path, expected in ignored.items():
         assert (path in rules) is expected, f"{host}: {path}"
+
+
+@pytest.mark.parametrize(
+    ("host", "managed"),
+    [("windows", True), ("linux", False), ("wsl", False), ("mac", False)],
+)
+def test_claude_json_is_managed_only_on_windows(host: str, managed: bool) -> None:
+    rules = render(".chezmoiignore", host).split()
+    assert ("!.claude.json" in rules) is managed
+    assert (".claude.json" in rules) is not managed
 
 
 @pytest.mark.parametrize(("host", "exported"), [("linux", True), ("wsl", False)])

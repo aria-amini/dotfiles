@@ -1,0 +1,22 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Windows only (see .chezmoiignore). Claude Code keeps sign-in and session
+     state in this file and rewrites it while it runs, so manage only the
+     chrome-devtools MCP server and pass everything else through.
+
+     The server attaches to the running Helium browser, with its sign-ins,
+     through the DevToolsActivePort file in Helium's profile. It needs
+     Helium 144+ with remote debugging turned on at
+     chrome://inspect/#remote-debugging, and Helium asks before each
+     connection. npx is a batch script on Windows, so run it through cmd. */ -}}
+{{- $config := dict -}}
+{{- if trim .chezmoi.stdin -}}
+{{-   $config = .chezmoi.stdin | fromJson -}}
+{{- end -}}
+{{- $localAppData := env "LOCALAPPDATA" | default (joinPath .chezmoi.homeDir "AppData" "Local") -}}
+{{- $profile := joinPath $localAppData "imput" "Helium" "User Data" -}}
+{{- $server := dict
+    "type" "stdio"
+    "command" "cmd"
+    "args" (list "/c" "npx" "-y" "chrome-devtools-mcp@latest" "--autoConnect" "--userDataDir" $profile)
+-}}
+{{- $config | setValueAtPath "mcpServers.chrome-devtools" $server | toPrettyJson -}}

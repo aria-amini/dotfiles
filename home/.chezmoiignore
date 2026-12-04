@@ -22,6 +22,12 @@
 !.ssh{,/**}
 !.config
 !.config/{opencode,wezterm}{,/**}
+{{ if eq $host "windows" }}
+!.claude.json
+{{ end }}
+{{ end }}
+{{ if ne $host "windows" }}
+.claude.json
 {{ end }}
 {{ if ne (get .chezmoi.config "encryption" | default "") "age" }}
 .config/personal-secrets

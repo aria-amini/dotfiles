@@ -27,7 +27,8 @@ foreach ($package in $packages.GetEnumerator()) {
     Get-Command $package.Key -ErrorAction Stop | Out-Null
 }
 
-mise.exe -C $HOME use --global opencode@latest chezmoi@latest
+# Node provides npx, which runs the chrome-devtools MCP server in ~/.claude.json.
+mise.exe -C $HOME use --global opencode@latest chezmoi@latest node@lts
 if ($LASTEXITCODE -ne 0) {
     throw "Mise tool installation failed with exit code $LASTEXITCODE."
 }

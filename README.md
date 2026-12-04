@@ -45,8 +45,23 @@ See [the credential guide](docs/secrets.md) for setup and restore steps.
 
 ## Host kinds
 
-Chezmoi derives a host kind in `home/.chezmoitemplates/host-kind`. The kinds are `mac`, `wsl`, `linux` (the Lima VM), and `other`.
+Chezmoi derives a host kind in `home/.chezmoitemplates/host-kind`. The kinds are `mac`, `wsl`, `linux` (the Lima VM), `windows`, and `other`.
 Ignore rules and `TAILSCALE_IP` read the host kind. WSL skips the Caddy and Pitchfork config files.
+
+### Agent browser on Windows
+
+On Windows, Chezmoi manages one key in `~/.claude.json`: the `chrome-devtools` MCP server.
+It attaches Claude Code to your running Helium browser, with its sign-ins.
+Claude Code keeps sign-in and session state in the rest of that file, so the modify template passes everything else through.
+
+Turn it on once per machine:
+
+1. Update Helium to version 144 or later.
+2. Open `chrome://inspect/#remote-debugging` in Helium and turn on remote debugging.
+3. Start a new Claude Code session. Helium asks you to allow each new agent connection.
+
+While a connection is open, the agent can read and act in every tab and signed-in site in that profile.
+Allow it only when you started a browser task.
 
 On WSL, the setup menu does not preselect Docker. Docker Desktop provides the client.
 To install the Docker engine, select Docker in the menu or pass `--with docker`.
