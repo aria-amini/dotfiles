@@ -1,5 +1,6 @@
 **/__pycache__
 {{ $host := includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default "")) -}}
+{{ $age := eq (get .chezmoi.config "encryption" | default "") "age" -}}
 {{ if eq $host "linux" }}
 .config/lima
 .lima
@@ -29,6 +30,9 @@
 !.agents
 !.agents/skills
 !.agents/skills/browser{,/**}
+{{ if $age }}
+!.agents/skills/about-me{,/**}
+{{ end }}
 {{ end }}
 {{ end }}
 {{ if not (has $host (list "windows" "linux")) }}
@@ -37,6 +41,7 @@
 {{ if ne $host "linux" }}
 .local/bin/chrome-devtools-mcp-headless
 {{ end }}
-{{ if ne (get .chezmoi.config "encryption" | default "") "age" }}
+{{ if not $age }}
 .config/personal-secrets
+.agents/skills/about-me
 {{ end }}

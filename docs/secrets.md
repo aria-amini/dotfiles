@@ -15,7 +15,7 @@ chezmoi age-keygen --output ~/.config/chezmoi/age-key.txt
 chezmoi edit-config
 ```
 
-Back up the private key in LastPass. Merge these settings into the configuration:
+Back up the private key in Bitwarden. Merge these settings into the configuration:
 
 ```toml
 encryption = "age" # Place before all TOML sections.
@@ -49,7 +49,7 @@ caddy-health
 ```
 
 On a new machine, run `bootstrap.sh`. It asks for the key when the repository holds encrypted files.
-Paste the `AGE-SECRET-KEY-...` line from LastPass. The input stays hidden. Setup then writes the age configuration.
+Paste the `AGE-SECRET-KEY-...` line from Bitwarden. The input stays hidden. Setup then writes the age configuration.
 Press Enter to skip. Chezmoi then ignores `~/.config/personal-secrets`. Caddy does not start.
 
 With `--yes` or no terminal, setup cannot ask. Pass the key file instead:
@@ -59,6 +59,21 @@ DOTFILES_AGE_KEY_FILE=/path/to/age-key.txt bash bootstrap.sh --yes
 ```
 
 Setup never overwrites an existing `chezmoi.toml`. It prints the settings to add.
+
+## Personal facts skill
+
+The `about-me` agent skill holds personal facts for insurance, healthcare, and forms.
+Chezmoi stores it age-encrypted and applies it only where the age key is configured, including Windows.
+Edit it with:
+
+```sh
+chezmoi edit --apply ~/.agents/skills/about-me/SKILL.md
+```
+
+## Windows
+
+`bootstrap.ps1` does not ask for the age key. Save the key from Bitwarden to `~/.config/chezmoi/age-key.txt`.
+Then create `~/.config/chezmoi/chezmoi.toml` with the same `encryption` and `[age]` settings as above, and run `chezmoi apply`.
 
 ## Security
 

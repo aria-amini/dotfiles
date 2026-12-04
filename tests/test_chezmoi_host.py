@@ -97,24 +97,37 @@ def test_tailscale_ip_only_on_the_vm(host: str, exported: bool) -> None:
     assert ("TAILSCALE_IP" in render("dot_zprofile.tmpl", host)) is exported
 
 
-@pytest.mark.parametrize(
-    ("config", "ignored"), [("", True), ('encryption = "age"\n', False)]
-)
-def test_credentials_wait_for_age(tmp_path, config: str, ignored: bool) -> None:
+def render_ignore(tmp_path, config: str, host: str | None = None) -> list[str]:
     config_file = tmp_path / "chezmoi.toml"
     config_file.write_text(config)
+    command = ["chezmoi", "--config", str(config_file), "--source", str(ROOT)]
+    if host is not None:
+        command += ["--override-data", json.dumps({"chezmoi": HOSTS[host]})]
     result = subprocess.run(
-        [
-            "chezmoi",
-            "--config",
-            str(config_file),
-            "--source",
-            str(ROOT),
-            "execute-template",
-        ],
+        [*command, "execute-template"],
         input=(HOME_SOURCE / ".chezmoiignore").read_text(),
         capture_output=True,
         text=True,
         check=True,
     )
-    assert (".config/personal-secrets" in result.stdout.split()) is ignored
+    return result.stdout.split()
+
+
+@pytest.mark.parametrize(
+    ("config", "ignored"), [("", True), ('encryption = "age"\n', False)]
+)
+def test_secrets_wait_for_age(tmp_path, config: str, ignored: bool) -> None:
+    rules = render_ignore(tmp_path, config)
+    assert (".config/personal-secrets" in rules) is ignored
+    assert (".agents/skills/about-me" in rules) is ignored
+
+
+@pytest.mark.parametrize(
+    ("config", "deployed"), [("", False), ('encryption = "age"\n', True)]
+)
+def test_windows_gets_about_me_only_with_age(
+    tmp_path, config: str, deployed: bool
+) -> None:
+    rules = render_ignore(tmp_path, config, "windows")
+    assert ("!.agents/skills/about-me{,/**}" in rules) is deployed
+    assert (".agents/skills/about-me" in rules) is not deployed
