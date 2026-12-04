@@ -48,12 +48,16 @@ See [the credential guide](docs/secrets.md) for setup and restore steps.
 Chezmoi derives a host kind in `home/.chezmoitemplates/host-kind`. The kinds are `mac`, `wsl`, `linux` (the Lima VM), `windows`, and `other`.
 Ignore rules and `TAILSCALE_IP` read the host kind. WSL skips the Caddy and Pitchfork config files.
 
-### Agent browser on Windows
+### Agent browser
 
-On Windows, Chezmoi manages one key in `~/.claude.json`: the `chrome-devtools` MCP server.
-It attaches Claude Code to your running Helium browser, with its sign-ins.
+On Windows and the Lima VM, Chezmoi manages one key in `~/.claude.json`: the `chrome-devtools` MCP server.
 Claude Code keeps sign-in and session state in the rest of that file, so the modify template passes everything else through.
+The `browser` skill tells agents how to use it. Windows deploys only that skill from `~/.agents/skills`, through the same `~/.claude/skills` link as the VM.
 
+On the VM, `~/.local/bin/chrome-devtools-mcp-headless` starts the newest Playwright Chromium headless, with a throwaway profile.
+Install the browser once with `npx playwright install chromium`.
+
+On Windows, the server attaches Claude Code to your running Helium browser, with its sign-ins.
 Turn it on once per machine:
 
 1. Update Helium to version 144 or later.

@@ -7752,10 +7752,6 @@ backend = "npm:@tailwindcss/language-server"
 version = "7.0.0-dev.20260707.2"
 backend = "npm:@typescript/native-preview"
 
-[[tools."npm:chrome-devtools-axi"]]
-version = "0.1.35"
-backend = "npm:chrome-devtools-axi"
-
 [[tools."npm:corepack"]]
 version = "0.36.0"
 backend = "npm:corepack"

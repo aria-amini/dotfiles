@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# The chrome-devtools MCP server for Claude Code on the devbox (see
+# ~/.claude.json). It launches its own headless Chromium with a throwaway
+# profile, so it has none of the user's sign-ins.
+#
+# Google ships no Chrome for Linux arm64, so use the full Playwright Chromium
+# build, never chrome-headless-shell. Install it once with:
+#   npx playwright install chromium
+set -euo pipefail
+export PATH="$HOME/.local/share/mise/shims:$PATH"
+
+shopt -s nullglob
+builds=("$HOME"/.cache/ms-playwright/chromium-*/chrome-linux*/chrome)
+if ((${#builds[@]} == 0)); then
+  echo "chrome-devtools-mcp-headless: no Playwright Chromium found." >&2
+  echo "Install it with: npx playwright install chromium" >&2
+  exit 1
+fi
+# Playwright names build folders by revision; take the newest.
+chrome="$(printf '%s\n' "${builds[@]}" | sort -V | tail -n 1)"
+
+# Ubuntu blocks the user namespaces Chromium's sandbox needs, so run without it.
+# Chromium reads its own certificate store, not /etc/ssl, so it rejects the
+# private CA behind *.dev.ariaamini.com; accept certificate errors instead.
+# Close the browser after 10 idle minutes to free the VM's memory. Keep private
+# dev URLs away from Google: no usage statistics and no CrUX lookups.
+exec npx -y chrome-devtools-mcp@latest \
+  --headless \
+  --isolated \
+  --executablePath "$chrome" \
+  --chromeArg=--no-sandbox \
+  --acceptInsecureCerts \
+  --idleTimeout 10m \
+  --no-usage-statistics \
+  --no-performance-crux \
+  "$@"

@@ -72,12 +72,24 @@ def test_ignore_rules_follow_the_host(host: str, ignored: dict[str, bool]) -> No
 
 @pytest.mark.parametrize(
     ("host", "managed"),
-    [("windows", True), ("linux", False), ("wsl", False), ("mac", False)],
+    [("windows", True), ("linux", True), ("wsl", False), ("mac", False)],
 )
-def test_claude_json_is_managed_only_on_windows(host: str, managed: bool) -> None:
+def test_browser_server_is_managed_on_windows_and_the_vm(
+    host: str, managed: bool
+) -> None:
     rules = render(".chezmoiignore", host).split()
-    assert ("!.claude.json" in rules) is managed
     assert (".claude.json" in rules) is not managed
+    assert ("!.claude.json" in rules) is (host == "windows")
+    launcher = ".local/bin/chrome-devtools-mcp-headless"
+    assert (launcher in rules) is (host != "linux")
+
+
+def test_windows_gets_only_the_browser_skill() -> None:
+    rules = render(".chezmoiignore", "windows").split()
+    assert "**" in rules
+    for path in (".claude/skills", ".agents/skills", ".agents/skills/browser{,/**}"):
+        assert f"!{path}" in rules
+    assert not [rule for rule in rules if rule.startswith("!.agents/skills/file-pr")]
 
 
 @pytest.mark.parametrize(("host", "exported"), [("linux", True), ("wsl", False)])

@@ -24,10 +24,18 @@
 !.config/{opencode,wezterm}{,/**}
 {{ if eq $host "windows" }}
 !.claude.json
+!.claude
+!.claude/skills
+!.agents
+!.agents/skills
+!.agents/skills/browser{,/**}
 {{ end }}
 {{ end }}
-{{ if ne $host "windows" }}
+{{ if not (has $host (list "windows" "linux")) }}
 .claude.json
+{{ end }}
+{{ if ne $host "linux" }}
+.local/bin/chrome-devtools-mcp-headless
 {{ end }}
 {{ if ne (get .chezmoi.config "encryption" | default "") "age" }}
 .config/personal-secrets
