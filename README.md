@@ -56,7 +56,7 @@ Ignore rules and `TAILSCALE_IP` read the host kind. WSL skips the Caddy and Pitc
 
 On Windows and the Lima VM, Chezmoi manages one key in `~/.claude.json`: the `chrome-devtools` MCP server.
 Claude Code keeps sign-in and session state in the rest of that file, so the modify template passes everything else through.
-The `browser` skill tells agents how to use it. Windows deploys only that skill from `~/.agents/skills`, through the same `~/.claude/skills` link as the VM.
+The `browser` skill tells agents how to use it. Windows deploys only that skill from `~/.agents/skills`, plus `about-me` once the age key is set up, through the same `~/.claude/skills` link as the VM.
 
 On the VM, `~/.local/bin/chrome-devtools-mcp-headless` starts the newest Playwright Chromium headless, with a throwaway profile.
 Install the browser once with `npx playwright install chromium`.
