@@ -10,6 +10,7 @@ HOSTS = {
     "linux": {"os": "linux", "kernel": {"osrelease": "6.8.0-generic"}},
     "wsl": {"os": "linux", "kernel": {"osrelease": WSL_KERNEL}},
     "mac": {"os": "darwin", "kernel": {}},
+    "windows": {"os": "windows", "kernel": {}},
 }
 
 
@@ -37,7 +38,8 @@ def render(template: str, host: str) -> str:
         ("wsl", "linux", WSL_KERNEL),
         ("linux", "linux", "6.8.0-generic"),
         ("mac", "darwin", ""),
-        ("other", "windows", ""),
+        ("windows", "windows", ""),
+        ("other", "freebsd", ""),
     ],
 )
 def test_host_kind(host: str, os: str, osrelease: str) -> None:
@@ -68,29 +70,64 @@ def test_ignore_rules_follow_the_host(host: str, ignored: dict[str, bool]) -> No
         assert (path in rules) is expected, f"{host}: {path}"
 
 
+@pytest.mark.parametrize(
+    ("host", "managed"),
+    [("windows", True), ("linux", True), ("wsl", False), ("mac", False)],
+)
+def test_browser_server_is_managed_on_windows_and_the_vm(
+    host: str, managed: bool
+) -> None:
+    rules = render(".chezmoiignore", host).split()
+    assert (".claude.json" in rules) is not managed
+    assert ("!.claude.json" in rules) is (host == "windows")
+    launcher = ".local/bin/chrome-devtools-mcp-headless"
+    assert (launcher in rules) is (host != "linux")
+
+
+def test_windows_gets_only_the_browser_skill() -> None:
+    rules = render(".chezmoiignore", "windows").split()
+    assert "**" in rules
+    for path in (".claude/skills", ".agents/skills", ".agents/skills/browser{,/**}"):
+        assert f"!{path}" in rules
+    assert not [rule for rule in rules if rule.startswith("!.agents/skills/file-pr")]
+
+
 @pytest.mark.parametrize(("host", "exported"), [("linux", True), ("wsl", False)])
 def test_tailscale_ip_only_on_the_vm(host: str, exported: bool) -> None:
     assert ("TAILSCALE_IP" in render("dot_zprofile.tmpl", host)) is exported
 
 
-@pytest.mark.parametrize(
-    ("config", "ignored"), [("", True), ('encryption = "age"\n', False)]
-)
-def test_credentials_wait_for_age(tmp_path, config: str, ignored: bool) -> None:
+def render_ignore(tmp_path, config: str, host: str | None = None) -> list[str]:
     config_file = tmp_path / "chezmoi.toml"
     config_file.write_text(config)
+    command = ["chezmoi", "--config", str(config_file), "--source", str(ROOT)]
+    if host is not None:
+        command += ["--override-data", json.dumps({"chezmoi": HOSTS[host]})]
     result = subprocess.run(
-        [
-            "chezmoi",
-            "--config",
-            str(config_file),
-            "--source",
-            str(ROOT),
-            "execute-template",
-        ],
+        [*command, "execute-template"],
         input=(HOME_SOURCE / ".chezmoiignore").read_text(),
         capture_output=True,
         text=True,
         check=True,
     )
-    assert (".config/personal-secrets" in result.stdout.split()) is ignored
+    return result.stdout.split()
+
+
+@pytest.mark.parametrize(
+    ("config", "ignored"), [("", True), ('encryption = "age"\n', False)]
+)
+def test_secrets_wait_for_age(tmp_path, config: str, ignored: bool) -> None:
+    rules = render_ignore(tmp_path, config)
+    assert (".config/personal-secrets" in rules) is ignored
+    assert (".agents/skills/about-me" in rules) is ignored
+
+
+@pytest.mark.parametrize(
+    ("config", "deployed"), [("", False), ('encryption = "age"\n', True)]
+)
+def test_windows_gets_about_me_only_with_age(
+    tmp_path, config: str, deployed: bool
+) -> None:
+    rules = render_ignore(tmp_path, config, "windows")
+    assert ("!.agents/skills/about-me{,/**}" in rules) is deployed
+    assert (".agents/skills/about-me" in rules) is not deployed
