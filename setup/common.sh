@@ -74,10 +74,71 @@ ensure_age_identity() {
 apply_dotfiles() {
   ensure_age_identity
   local -a args=(--source "$DOTFILES_DIR")
+  local mode=interactive rc=0
   if [[ ${DOTFILES_ASSUME_YES:-false} == true || ! -t 0 || ! -t 1 ]]; then
-    args+=(--no-tty --error-on-conflict)
+    args+=(--no-tty)
+    if [[ ${DOTFILES_SKIP_CONFLICTS:-false} == true ]]; then
+      mode=skip
+    else
+      mode=abort
+      args+=(--error-on-conflict)
+    fi
   fi
   args+=(apply)
   printf 'chezmoi %s\n' "${args[*]}"
-  chezmoi "${args[@]}"
+  case "$mode" in
+  interactive) chezmoi "${args[@]}" ;;
+  skip) apply_dotfiles_skip_conflicts "${args[@]}" ;;
+  abort)
+    chezmoi "${args[@]}" || rc=$?
+    [[ $rc == 0 ]] || report_conflicting_targets "${args[@]}"
+    return "$rc"
+    ;;
+  esac
+}
+
+conflict_prompt_targets() {
+  local log="$1" line
+  while IFS= read -r line; do
+    printf '%s\n' "${line%% has changed*}"
+  done < <(grep -F 'has changed since chezmoi last wrote it' "$log" || true)
+}
+
+# --error-on-conflict exits without naming any file. Probe again without it to
+# name the targets that block the apply.
+report_conflicting_targets() {
+  local log line
+  local -a probe=() conflicting=()
+  local i
+  for ((i = 1; i < $#; i++)); do
+    [[ ${!i} == --error-on-conflict ]] || probe+=("${!i}")
+  done
+  probe+=(--dry-run apply)
+  log="$(mktemp "${TMPDIR:-/tmp}/chezmoi-conflicts-XXXXXX")"
+  chezmoi "${probe[@]}" > "$log" 2>&1 || true
+  while IFS= read -r line; do conflicting+=("$line"); done < <(conflict_prompt_targets "$log")
+  rm -f -- "$log"
+  if ((${#conflicting[@]})); then
+    printf 'Conflicted targets:\n' >&2
+    printf '  %s\n' "${conflicting[@]}" >&2
+    printf "  Resolve with 'chezmoi apply' or 'chezmoi overwrite <file>'. Rerun bootstrap with --skip-conflicts to apply the rest.\n" >&2
+  fi
+}
+
+# Conflict prompts read answers from stdin. Without a terminal every prompt gets
+# EOF and the apply dies at the first conflict. Answer "skip" to each prompt so
+# every non-conflicted target still applies.
+apply_dotfiles_skip_conflicts() {
+  local log line rc=0
+  local -a skipped=()
+  log="$(mktemp "${TMPDIR:-/tmp}/chezmoi-conflicts-XXXXXX")"
+  (set -o pipefail; (yes s || true) | chezmoi "$@" 2>&1 | tee "$log") || rc=$?
+  while IFS= read -r line; do skipped+=("$line"); done < <(conflict_prompt_targets "$log")
+  rm -f -- "$log"
+  if ((${#skipped[@]})); then
+    printf 'Skipped %d conflicted target(s):\n' "${#skipped[@]}" >&2
+    printf '  %s\n' "${skipped[@]}" >&2
+    printf "  Resolve with 'chezmoi apply' or 'chezmoi overwrite <file>'.\n" >&2
+  fi
+  return "$rc"
 }

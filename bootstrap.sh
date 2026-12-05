@@ -8,6 +8,7 @@ OPTIONAL_STEPS=''
 BRANCH=''
 SOURCE_DIR=''
 SKIP_MANAGED_TOOLS=false
+SKIP_CONFLICTS=false
 
 die() {
   printf '✗ %s\n' "$*" >&2
@@ -24,6 +25,7 @@ Options:
   --profile PROFILE  Linux setup: core or full (default: full)
   --with STEPS       Linux optional steps: docker,tailscale,pitchfork,t3,wsl_interop
   --skip-managed-tools  Linux debug: skip the managed mise tool catalog
+  --skip-conflicts   Skip conflicted dotfiles targets and apply the rest
   --branch BRANCH    branch to clone into a new source directory
   --source DIR       use a specific chezmoi repository directory
   --yes              use defaults without prompts; defer authentication
@@ -43,6 +45,7 @@ while (($#)); do
   --yes) ASSUME_YES=true ;;
   --dry-run) DRY_RUN=true ;;
   --skip-managed-tools) SKIP_MANAGED_TOOLS=true ;;
+  --skip-conflicts) SKIP_CONFLICTS=true ;;
   --profile)
     [[ -n "${2:-}" && "$2" != --* ]] || { usage >&2; exit 2; }
     PROFILE="$2"
@@ -90,7 +93,7 @@ esac
 
 export PATH="$HOME/.local/bin:$PATH"
 export DOTFILES_PROFILE="$PROFILE" DOTFILES_ASSUME_YES="$ASSUME_YES" DOTFILES_WITH="$OPTIONAL_STEPS"
-export DOTFILES_SKIP_MANAGED_TOOLS="$SKIP_MANAGED_TOOLS"
+export DOTFILES_SKIP_MANAGED_TOOLS="$SKIP_MANAGED_TOOLS" DOTFILES_SKIP_CONFLICTS="$SKIP_CONFLICTS"
 
 if [[ $DRY_RUN == true ]]; then
   if ! command -v chezmoi > /dev/null 2>&1; then
@@ -101,6 +104,7 @@ if [[ $DRY_RUN == true ]]; then
   [[ -z $SOURCE_DIR ]] || printf '[dry-run] Repository directory: %s\n' "$SOURCE_DIR"
   printf '[dry-run] Run setup/%s from the chezmoi source directory\n' "$setup_script"
   printf '[dry-run] Apply dotfiles\n'
+  [[ $SKIP_CONFLICTS != true ]] || printf '[dry-run] Skip conflicted dotfiles targets\n'
   [[ $os != Linux ]] || printf '[dry-run] Linux setup profile: %s\n' "$PROFILE"
   [[ $os != Linux ]] || printf '[dry-run] Optional steps: %s\n' "${OPTIONAL_STEPS:-none}"
   [[ $os != Linux ]] || printf '[dry-run] Skip managed tools: %s\n' "$SKIP_MANAGED_TOOLS"
