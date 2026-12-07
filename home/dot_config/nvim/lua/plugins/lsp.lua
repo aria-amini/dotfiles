@@ -70,9 +70,12 @@ return {
       ---@type table<string, vim.lsp.Config>
       local servers = {
         -- Web / TypeScript
-        -- tsgo must not format: oxfmt is the formatter, and conform's
-        -- lsp_format='fallback' would let both run with tsgo landing last.
+        -- TypeScript 7's tsc is the native language server. lspconfig's tsgo
+        -- default runs the preview-only `tsgo` binary, so point it at tsc.
+        -- It must not format: oxfmt is the formatter, and conform's
+        -- lsp_format='fallback' would let both run with tsc landing last.
         tsgo = {
+          cmd = { 'tsc', '--lsp', '--stdio' },
           on_attach = function(client)
             client.server_capabilities.documentFormattingProvider = false
             client.server_capabilities.documentRangeFormattingProvider = false
