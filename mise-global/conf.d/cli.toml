@@ -1,45 +1,19 @@
 [tools]
-# Shell
-"github:herdrdev/herdr" = "0.9.1"
+# ── Shell ────────────────────────────────────────────────────────
 "oh-my-posh" = "latest"
-
-# nvim
-neovim = "0.12.5"
-"nix:tree-sitter" = "latest"
-"nix:gnumake" = "latest"
-"nix:unzip" = "latest"
-"nix:xclip" = "latest"
-make = "latest"
-"nix:gcc" = "16.2.0"
-
-# database 
-"nix:postgresql_18" = "latest"
-sqlite = "latest"
-
-# images
-imagemagick = "latest"
-"github:danielgatis/imgcat" = "latest"
-"nix:chafa" = "latest"
-
-# CLIs 
-"bat" = "latest"
-jq = "latest"
-fd = "latest"
-"nix:eza" = "latest"
-"just" = "latest"
-"fzf" = "latest"
-"yazi" = "latest"
-"zoxide" = "latest"
-"delta" = "latest"
-"ripgrep" = "latest"
-"nix:erdtree" = "latest"
-pitchfork = "2.28.0"
-fastfetch = "latest"
-
-"github:alexpasmantier/television" = "latest"
-"aqua:max-sixty/worktrunk" = "latest"
 "gum" = "latest"
-chezmoi = "latest"
-wrangler = "4.149.0"
-"npm:cf" = "1.0.0-beta.18"
 
+# ── Dotfile ──────────────────────────────────────────────────────
+"chezmoi" = "latest"
+"age" = "latest"
+
+# ── Search and navigation ────────────────────────────────────────
+"fzf" = "latest"
+"ripgrep" = "latest"
+"fd" = "latest"
+"zoxide" = "latest"
+"yazi" = "latest"
+"bat" = "latest"
+"nix:eza" = "latest"
+"nix:erdtree" = "latest"
+"jq" = "latest"

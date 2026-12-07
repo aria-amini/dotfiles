@@ -1,0 +1,42 @@
+[tools]
+# ── JavaScript / TypeScript ──────────────────────────────────────
+"node" = "22"
+"vite-plus" = "latest"
+"npm:pnpm" = "latest"
+"npm:corepack" = "latest"
+"npm:typescript" = "latest"
+"npm:oxlint" = "latest"
+"npm:oxfmt" = "latest"
+"npm:@tailwindcss/language-server" = "latest"
+"npm:vscode-langservers-extracted" = "latest"
+
+# ── Python ───────────────────────────────────────────────────────
+"python" = "3.14"
+"uv" = "latest"
+"pipx:basedpyright" = "latest"
+"pipx:ruff" = "latest"
+
+# ── Lua ──────────────────────────────────────────────────────────
+"github:LuaLS/lua-language-server" = "3.19.1"
+"github:JohnnyMorganz/StyLua" = "latest"
+
+# ── Other runtimes ───────────────────────────────────────────────
+"rust" = "latest"
+"dotnet" = "10"
+
+# ── Databases ────────────────────────────────────────────────────
+"nix:postgresql_18" = "latest"
+"sqlite" = "latest"
+
+# ── Misc linters and formatters ──────────────────────────────────
+"github:tamasfe/taplo" = "latest"  # TOML
+"npm:markdownlint-cli2" = "latest" # Markdown
+"npm:jsonlint" = "1.6.3"           # JSON
+"shellcheck" = "latest"            # Shell/Bash
+"hadolint" = "2.15.1"              # Dockerfile
+"tflint" = "0.64.0"                # Terraform
+
+# ── Dev workflow ─────────────────────────────────────────────────
+"aqua:max-sixty/worktrunk" = "latest"
+"pitchfork" = "2.28.0"
+"npm:varlock" = "1.21.0"
