@@ -4,18 +4,25 @@ Global rules for Aria's agents.
 
 ## Environment
 
-Sessions run on a lima Ubuntu VM (arm64). Clients reach it over Tailscale and
-share no filesystem with it.
+I work on three machines. They reach each other over Tailscale and share no
+filesystem:
+
+- **Home server:** Ubuntu, where most sessions run. It is a Lima VM on the Mac
+  for now and moves to its own hardware soon, so don't rely on Lima.
+- **Mac:** some sessions run here.
+- **Desktop:** native Windows, for its browser and other desktop apps.
+
+On every machine:
 
 - Manage home-directory dotfiles with Chezmoi. Edit the sources in your task's
   checkout of the dotfiles repo, never the deployed targets. Then apply only
   the changed targets: `chezmoi apply --source <checkout>/home <target>...`.
   Targets exclude `run_` scripts; after changing one, run
   `chezmoi apply --source <checkout>/home --include scripts`.
-- Make each URL that a client must load reachable from the client network, not
-  server-side localhost. Follow the `tailnet-publish` skill to share a URL or
+- Make each URL I must load reachable from my other machines over Tailscale,
+  not only on localhost. Follow the `tailnet-publish` skill to share a URL or
   file.
-- The VM has limited memory. Run heavy checks one at a time.
+- The home server VM has limited memory. Run heavy checks there one at a time.
 - GitHub and bot timestamps are in UTC. When you tell the user a time, give it
   in US Eastern time (`9:18 PM ET`), never UTC or Pacific.
 

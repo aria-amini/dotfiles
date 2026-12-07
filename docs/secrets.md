@@ -1,12 +1,30 @@
-# Caddy credential
+# Secrets
 
-Caddy needs one secret: a Cloudflare API token for the wildcard certificate.
-Chezmoi stores the token age-encrypted. No secret server is required.
+Chezmoi stores secrets age-encrypted in this repo, so no secret server is
+needed. Two files use it: the Caddy Cloudflare token and the `about-me` agent
+skill. Never paste the age key or a token into chat.
 
-## First setup
+## Restore on a new machine
 
-Run these steps yourself. Never paste the key or token into chat.
-If an age key exists, keep it. If encrypted files exist, restore their key first.
+`bootstrap.sh` asks for the key when the repo holds encrypted files. Paste the
+`AGE-SECRET-KEY-...` line from Bitwarden; the input stays hidden. Press Enter to
+skip, and chezmoi ignores the encrypted files (Caddy then does not start).
+
+With `--yes` or no terminal, pass the key file instead:
+
+```sh
+DOTFILES_AGE_KEY_FILE=/path/to/age-key.txt bash bootstrap.sh --yes
+```
+
+Setup never overwrites an existing `chezmoi.toml`; it prints the settings to add.
+
+On Windows, `bootstrap.ps1` does not ask. Save the key to
+`~/.config/chezmoi/age-key.txt`, add the settings below to
+`~/.config/chezmoi/chezmoi.toml`, and run `chezmoi apply`.
+
+## First-time setup
+
+Only for a brand-new key. If a key exists, keep it.
 
 ```sh
 umask 077
@@ -15,7 +33,7 @@ chezmoi age-keygen --output ~/.config/chezmoi/age-key.txt
 chezmoi edit-config
 ```
 
-Back up the private key in Bitwarden. Merge these settings into the configuration:
+Back up the private key in Bitwarden, then add to the config:
 
 ```toml
 encryption = "age" # Place before all TOML sections.
@@ -25,22 +43,23 @@ identity = "~/.config/chezmoi/age-key.txt"
 recipient = "age1..." # Public key from the generated key file.
 ```
 
-Create `~/.config/personal-secrets/caddy.env` with mode `600` in your editor:
+## Caddy token
+
+Caddy needs a Cloudflare API token with `ariaamini.com` DNS Edit and Zone Read
+for its wildcard certificate. Create `~/.config/personal-secrets/caddy.env`
+(mode `600`):
 
 ```sh
 export CF_API_TOKEN='your-token'
 ```
 
-The token needs `ariaamini.com` DNS Edit and Zone Read. Then enroll the file:
+Encrypt it into the repo, then commit and push the new `.age` file through a PR:
 
 ```sh
 chezmoi add --encrypt ~/.config/personal-secrets/caddy.env
 ```
 
-Chezmoi writes only to the local source state. Commit and push the new `.age` file through the normal git and PR flow.
-Without that push, a new machine cannot restore the token. Enroll the token by hand there instead.
-
-## Change or restore
+To change it later:
 
 ```sh
 chezmoi edit --apply ~/.config/personal-secrets/caddy.env
@@ -48,36 +67,18 @@ pitchfork restart global/tls -q
 caddy-health
 ```
 
-On a new machine, run `bootstrap.sh`. It asks for the key when the repository holds encrypted files.
-Paste the `AGE-SECRET-KEY-...` line from Bitwarden. The input stays hidden. Setup then writes the age configuration.
-Press Enter to skip. Chezmoi then ignores `~/.config/personal-secrets`. Caddy does not start.
+## About-me skill
 
-With `--yes` or no terminal, setup cannot ask. Pass the key file instead:
-
-```sh
-DOTFILES_AGE_KEY_FILE=/path/to/age-key.txt bash bootstrap.sh --yes
-```
-
-Setup never overwrites an existing `chezmoi.toml`. It prints the settings to add.
-
-## Personal facts skill
-
-The `about-me` agent skill holds personal facts for insurance, healthcare, and forms.
-Chezmoi stores it age-encrypted and applies it only where the age key is configured, including Windows.
-Edit it with:
+The `about-me` skill holds personal facts for insurance, healthcare, and forms.
+It applies only where the age key is set up, including Windows. Edit it with:
 
 ```sh
 chezmoi edit --apply ~/.agents/skills/about-me/SKILL.md
 ```
 
-## Windows
-
-`bootstrap.ps1` does not ask for the age key. Save the key from Bitwarden to `~/.config/chezmoi/age-key.txt`.
-Then create `~/.config/chezmoi/chezmoi.toml` with the same `encryption` and `[age]` settings as above, and run `chezmoi apply`.
-
 ## Security
 
-The repository holds ciphertext. The applied file and the age key are plaintext on trusted machines.
-Processes under your account can read them. Only `caddy-start` loads the token.
-Avoid `chezmoi diff`, `chezmoi cat`, and `chezmoi decrypt` in agent sessions.
-Old OpenBao role and secret IDs in `~/.config/openbao` stay in place. Revoke or delete them.
+The repo holds only ciphertext. The applied files and the age key are plaintext
+on your machines, readable by any process under your account; only
+`caddy-start` loads the token. Avoid `chezmoi diff`, `chezmoi cat`, and
+`chezmoi decrypt` in agent sessions.

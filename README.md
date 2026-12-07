@@ -2,10 +2,7 @@
 
 Personal machine setup managed with chezmoi and mise.
 
-## Bootstrap
-
-Run the bootstrap script for your OS. The shell script detects the OS and runs
-`setup/linux.sh` or `setup/darwin.sh`.
+## Install
 
 macOS and Linux:
 
@@ -13,11 +10,14 @@ macOS and Linux:
 bash <(curl -fsSL https://raw.githubusercontent.com/aria-amini/dotfiles/main/bootstrap.sh)
 ```
 
-Windows (PowerShell):
+Setup asks for the age key that decrypts secrets (see
+[secrets](docs/secrets.md)); press Enter to skip it. On macOS it also opens a
+browser to sign in to GitHub. Linux reminds you to run `gh auth login --web`.
 
-Turn on Developer Mode first (Settings > System > Advanced > For developers).
-Chezmoi links `~/.claude/skills` to `~/.agents/skills`, and Windows lets a normal account create symbolic links only in Developer Mode.
-If `~/.claude/skills` already exists as a folder, move its contents into `~/.agents/skills` and remove it before you apply.
+Windows (PowerShell), with Developer Mode on (Settings > System > Advanced > For
+developers) so chezmoi can link `~/.claude/skills` to `~/.agents/skills`. If
+`~/.claude/skills` is already a folder, move its contents into
+`~/.agents/skills` and delete it first.
 
 ```powershell
 irm https://raw.githubusercontent.com/aria-amini/dotfiles/main/bootstrap.ps1 | iex
@@ -25,67 +25,44 @@ irm https://raw.githubusercontent.com/aria-amini/dotfiles/main/bootstrap.ps1 | i
 
 ## Options
 
-Pass bootstrap options after the command:
+Pass options after the command, for example `--profile core --yes`. Run
+`bootstrap.sh --help` for the full list.
 
-```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/aria-amini/dotfiles/main/bootstrap.sh) --profile core --yes
-```
+- `--profile core` (Linux) installs base packages, Nix, the dotfiles, and the
+  login shell. `full`, the default, also installs the mise tools and the
+  `gh stack` extension.
+- `--with docker,tailscale,pitchfork,t3` (Linux full) adds optional steps.
+- `--skip-managed-tools` (Linux) skips the mise tools and `gh stack`.
 
-Run `bootstrap.sh --help` to list options.
+If the `gh stack` install fails, apply stops. Fix the cause and rerun setup or
+`chezmoi apply`.
 
-Linux core installs base packages, bootstrap tools, Nix, dotfiles, and the login shell.
-Linux full also installs managed tools.
-Use `--skip-managed-tools` to skip the managed tool catalog and the plugin during setup.
-Select optional steps with `--with docker,tailscale,pitchfork,t3,wsl_interop` on the full profile.
-The `wsl_interop` step turns off Windows PATH interop and Windows drive automount. It applies to WSL only and needs `wsl.exe --shutdown` to take effect.
+## Hosts
 
-Full-profile plugin failures stop apply. Correct the failure, then repeat setup or Chezmoi apply to retry.
-Direct Linux Chezmoi apply installs the plugin unless `DOTFILES_PROFILE=core` or `DOTFILES_SKIP_MANAGED_TOOLS=true`.
+`home/.chezmoitemplates/host-kind` sorts machines into `mac`, `linux` (the home
+server), `windows`, and `other`. Ignore rules and `TAILSCALE_IP` depend on it.
 
-## Caddy credential
+## Agent browser
 
-Caddy loads its Cloudflare token from `~/.config/personal-secrets/caddy.env`. Chezmoi stores that file age-encrypted.
-See [the credential guide](docs/secrets.md) for setup and restore steps.
+On Windows and the VM, chezmoi sets the `chrome-devtools` MCP server in
+`~/.claude.json` and leaves the rest of the file alone. The `browser` skill
+explains its use.
 
-## Host kinds
+- **VM:** a headless Playwright Chromium with a throwaway profile. Install it
+  once with `npx playwright install chromium`.
+- **Windows:** attaches to your running Helium browser and its sign-ins. Update
+  Helium to 144 or later, turn on remote debugging at
+  `chrome://inspect/#remote-debugging`, and start a new Claude Code session.
+  Helium asks before each agent connects. A connected agent can act in every tab
+  and signed-in site, so allow it only for a browser task you started.
 
-Chezmoi derives a host kind in `home/.chezmoitemplates/host-kind`. The kinds are `mac`, `wsl`, `linux` (the Lima VM), `windows`, and `other`.
-Ignore rules and `TAILSCALE_IP` read the host kind. WSL skips the Caddy and Pitchfork config files.
+## T3 browser on Linux
 
-### Agent browser
-
-On Windows and the Lima VM, Chezmoi manages one key in `~/.claude.json`: the `chrome-devtools` MCP server.
-Claude Code keeps sign-in and session state in the rest of that file, so the modify template passes everything else through.
-The `browser` skill tells agents how to use it. Windows deploys only that skill from `~/.agents/skills`, plus `about-me` once the age key is set up, through the same `~/.claude/skills` link as the VM.
-
-On the VM, `~/.local/bin/chrome-devtools-mcp-headless` starts the newest Playwright Chromium headless, with a throwaway profile.
-Install the browser once with `npx playwright install chromium`.
-
-On Windows, the server attaches Claude Code to your running Helium browser, with its sign-ins.
-Turn it on once per machine:
-
-1. Update Helium to version 144 or later.
-2. Open `chrome://inspect/#remote-debugging` in Helium and turn on remote debugging.
-3. Start a new Claude Code session. Helium asks you to allow each new agent connection.
-
-While a connection is open, the agent can read and act in every tab and signed-in site in that profile.
-Allow it only when you started a browser task.
-
-On WSL, the setup menu does not preselect Docker. Docker Desktop provides the client.
-To install the Docker engine, select Docker in the menu or pass `--with docker`.
-
-### T3 browser on Linux
-
-The optional T3 setup step also runs `t3 browser setup` on runtimes that support
-it. This installs the browser libraries and the browser-specific AppArmor rule
-needed on Ubuntu hosts that restrict unprivileged user namespaces. It leaves the
-system-wide restriction enabled and is safe to repeat.
-
-For an existing installation, run:
+The optional `t3` step runs `t3 browser setup`, which installs the browser
+libraries and AppArmor rule Ubuntu needs. To run it on an existing install:
 
 ```sh
 sudo env "PATH=$PATH" "T3CODE_HOME=${T3CODE_HOME:-$HOME/.t3}" t3 browser setup
 ```
 
-Keep `T3CODE_HOME` explicit under sudo: the dotfiles launcher otherwise looks for
-its active runtime under `/root/.t3`.
+`T3CODE_HOME` must stay explicit, or sudo looks under `/root/.t3`.
