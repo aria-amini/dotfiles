@@ -128,9 +128,11 @@ grep -q 'chezmoi --source' "$LOG_FILE"
         assert "aamini.sample" not in result.stdout
         assert "chezmoi --source" not in result.stdout
         assert re.search(r"✓ Dotfiles\s+applied", result.stdout)
+        assert "in a terminal to review" not in result.stdout
     else:
         assert "aamini.sample" in result.stdout
         assert "✓ Dotfiles" not in result.stdout
+        assert "in a terminal to review" in result.stdout
 
 
 @pytest.mark.parametrize(
