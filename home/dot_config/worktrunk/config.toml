@@ -1,5 +1,5 @@
-# Worktrees made outside T3 Code. T3 keeps its own under ~/.t3/worktrees.
-worktree-path = "~/.herdr/workspaces/{{ repo }}/{{ branch | sanitize_hash }}"
+# Shared with T3 Code, whose worktrees folder setting is also ~/.worktrees.
+worktree-path = "~/.worktrees/{{ repo }}/{{ branch | sanitize_hash }}"
 
 [post-start]
 copy = "wt step copy-ignored"
