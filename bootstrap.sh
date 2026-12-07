@@ -120,8 +120,9 @@ chezmoi_args=()
 [[ -z $SOURCE_DIR ]] || chezmoi_args+=(--source "$SOURCE_DIR")
 init_args=(--use-builtin-git=true)
 [[ -z $BRANCH ]] || init_args+=(--branch "$BRANCH")
-chezmoi "${chezmoi_args[@]}" init "${init_args[@]}" aria-amini
-DOTFILES_DIR="$(chezmoi "${chezmoi_args[@]}" execute-template '{{ .chezmoi.workingTree }}')"
+# macOS /bin/bash 3.2 treats an empty "${arr[@]}" as unbound under set -u.
+chezmoi ${chezmoi_args[@]+"${chezmoi_args[@]}"} init "${init_args[@]}" aria-amini
+DOTFILES_DIR="$(chezmoi ${chezmoi_args[@]+"${chezmoi_args[@]}"} execute-template '{{ .chezmoi.workingTree }}')"
 export DOTFILES_DIR
 [[ -f "$DOTFILES_DIR/setup/$setup_script" ]] || die "setup/$setup_script is missing from $DOTFILES_DIR; use --source DIR --branch BRANCH for a fresh clone of the setup branch"
 bash "$DOTFILES_DIR/setup/$setup_script"
