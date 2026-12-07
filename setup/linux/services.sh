@@ -212,18 +212,6 @@ phase_pitchfork() {
   fi
 }
 
-write_t3_settings() {
-  # Home and binary paths can contain shell quotes.
-  # shellcheck disable=SC2016
-  run_task 'Writing T3 Code settings' bash -Eeuo pipefail -c '
-    mkdir -p "${2%/*}"
-    settings_tmp="$(mktemp "$2.XXXXXX")"
-    trap "rm -f -- \"\$settings_tmp\"" EXIT
-    jq -n --arg b "$1" "{providers: {opencode: {enabled: true, binaryPath: \$b}}}" > "$settings_tmp"
-    mv -- "$settings_tmp" "$2"
-  ' _ "$1" "$2"
-}
-
 setup_t3_browser() {
   local active runtime_home runtime_bin
   active="$(setup_step_version t3)"
@@ -251,15 +239,10 @@ phase_t3() {
     return
   fi
   if [[ $SKIP_MANAGED_TOOLS == true ]]; then
-    run 'Installing T3 Code prerequisites' --live mise install node opencode jq
+    run 'Installing T3 Code prerequisites' --live mise install node jq
   fi
   detail 'T3 Code installs a systemd user service for pairing remote devices'
-  local opencode_bin t3_settings node_bin_dir
-  opencode_bin="$(mise -C "$DOTFILES_DIR" which opencode)"
-  t3_settings="$HOME/.t3/userdata/settings.json"
-  if [[ ! -f "$t3_settings" ]]; then
-    write_t3_settings "$opencode_bin" "$t3_settings"
-  fi
+  local node_bin_dir
   node_bin_dir="$(dirname "$(mise -C "$DOTFILES_DIR" which node)")"
   if [[ ! -x /usr/bin/g++ ]]; then
     run_task 'Installing build tools' --sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential

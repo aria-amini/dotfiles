@@ -16,13 +16,11 @@
 .config/pitchfork/config.toml
 .local/bin/caddy-start
 .local/bin/caddy-health
-.config/herdr
-.config/pi
 {{ else }}
 **
 !.ssh{,/**}
 !.config
-!.config/{opencode,wezterm}{,/**}
+!.config/wezterm{,/**}
 {{ if eq $host "windows" }}
 !.claude.json
 !.claude

@@ -41,11 +41,7 @@ zsh --version
 mise --version
 nix --version
 if MISE_AUTO_INSTALL=false gh --version > /dev/null 2>&1; then exit 99; fi
-for tool in uv herdr; do
-  if MISE_AUTO_INSTALL=false "$tool" --version > /dev/null 2>&1; then exit 99; fi
-done
-if command -v herdr-jj > /dev/null 2>&1; then exit 99; fi
-test ! -e "$HOME/tools/herdr-jj-workspaces"
+if MISE_AUTO_INSTALL=false uv --version > /dev/null 2>&1; then exit 99; fi
 test "$(getent passwd smoke | cut -d: -f7)" = "$(command -v zsh)"
 test -s "$HOME/.zshrc"
 test -s "$HOME/.config/mise/config.toml"
@@ -82,7 +78,7 @@ def progress_snapshot(output: str) -> str:
         elif line.startswith("  ✓ "):
             label = line[4:].strip()
             label = re.sub(
-                r"^(Gum|Zsh|Git|Mise|GitHub CLI|uv|Herdr|Nix)\s{2,}.*$", r"\1", label
+                r"^(Gum|Zsh|Git|Mise|GitHub CLI|uv|Nix)\s{2,}.*$", r"\1", label
             )
             lines.append(f"✓ {label}")
         elif line.startswith("  ! "):

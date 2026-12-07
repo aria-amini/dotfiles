@@ -845,7 +845,6 @@ SKIP_MANAGED_TOOLS=true
 run() { printf '%s\n' "$*"; }
 run_task() { :; }
 root_plain() { return 1; }
-write_t3_settings() { :; }
 mise() { printf '/tools/node/bin/node\n'; }
 mkdir -p "$HOME/.local/state/pitchfork/proxy"
 touch "$HOME/.local/state/pitchfork/proxy/ca.pem"
@@ -854,7 +853,7 @@ phase_t3
 """)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "--live mise install pitchfork" in result.stdout
-    assert "--live mise install node opencode jq" in result.stdout
+    assert "--live mise install node jq" in result.stdout
 
 
 def test_debug_runner_forwards_managed_skip(linux: Shell, tmp_path: Path) -> None:
