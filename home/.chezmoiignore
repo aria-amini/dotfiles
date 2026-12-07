@@ -4,13 +4,6 @@
 {{ if eq $host "linux" }}
 .config/lima
 .lima
-{{ else if eq $host "wsl" }}
-.config/lima
-.lima
-.config/caddy-lab
-.config/pitchfork/config.toml
-.local/bin/caddy-start
-.local/bin/caddy-health
 {{ else if eq $host "mac" }}
 .config/caddy-lab
 .config/pitchfork/config.toml

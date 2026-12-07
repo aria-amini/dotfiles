@@ -14,8 +14,6 @@ Shell = Callable[[str], subprocess.CompletedProcess[str]]
 
 @pytest.fixture
 def linux(tmp_path: Path) -> Shell:
-    proc_version = tmp_path / "proc-version"
-    proc_version.write_text("Linux version 6.8.0-generic\n")
     env = {
         **os.environ,
         "HOME": str(tmp_path),
@@ -27,7 +25,6 @@ def linux(tmp_path: Path) -> Shell:
         "DOTFILES_WITH": "",
         "DOTFILES_SKIP_MANAGED_TOOLS": "false",
         "XDG_CONFIG_HOME": str(tmp_path / ".config"),
-        "HOST_PROC_VERSION": str(proc_version),
         "HOST_SYSTEMD_DIR": str(tmp_path / "no-systemd"),
     }
 
@@ -545,21 +542,6 @@ fi
     assert re.search(r"✓ T3 Code\s+1\.2\.3\s+Ready", result.stdout)
 
 
-@pytest.mark.parametrize(
-    ("version", "wsl"),
-    [
-        ("Linux version 5.15.167.4-microsoft-standard-WSL2", True),
-        ("Linux version 6.8.0-generic", False),
-    ],
-)
-def test_host_detects_wsl_from_the_kernel_version(
-    linux: Shell, tmp_path: Path, version: str, wsl: bool
-) -> None:
-    (tmp_path / "proc-version").write_text(version + "\n")
-    result = linux("host_is_wsl")
-    assert (result.returncode == 0) is wsl
-
-
 def test_host_detects_systemd(linux: Shell, tmp_path: Path) -> None:
     assert linux("host_has_systemd").returncode != 0
     (tmp_path / "no-systemd").mkdir()
@@ -567,25 +549,21 @@ def test_host_detects_systemd(linux: Shell, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("step", "requested", "wsl", "selected"),
+    ("step", "requested", "selected"),
     [
-        ("docker", "", False, True),
-        ("docker", "", True, False),
-        ("tailscale", "", True, True),
-        ("docker", "docker", True, True),
-        ("docker", "t3", False, False),
-        ("t3", "t3", False, True),
-        ("tailscale", "t3", False, False),
-        ("mise_tools", "t3", True, True),
+        ("docker", "", True),
+        ("tailscale", "", True),
+        ("docker", "docker", True),
+        ("docker", "t3", False),
+        ("t3", "t3", True),
+        ("tailscale", "t3", False),
+        ("mise_tools", "t3", True),
     ],
 )
-def test_default_selection_follows_host_and_request(
-    linux: Shell, step: str, requested: str, wsl: bool, selected: bool
+def test_default_selection_follows_the_request(
+    linux: Shell, step: str, requested: str, selected: bool
 ) -> None:
-    host = "return 0" if wsl else "return 1"
-    result = linux(
-        f"host_is_wsl() {{ {host}; }}\nsetup_step_default_selected {step} '{requested}'"
-    )
+    result = linux(f"setup_step_default_selected {step} '{requested}'")
     assert (result.returncode == 0) is selected
 
 
@@ -611,45 +589,6 @@ done
 """
     command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
     result = linux(f"script -q -e -c {command} /dev/null")
-    assert result.returncode == 0, result.stdout + result.stderr
-
-
-def test_menu_does_not_preselect_docker_on_wsl(linux: Shell) -> None:
-    script = """
-source "$DOTFILES_DIR/setup/linux.sh"
-PROFILE=full
-INTERACTIVE=true
-host_is_wsl() { return 0; }
-setup_step_installed() { return 1; }
-gum() {
-  if [[ "$1" == choose ]]; then
-    printf '%s\\n' "$@" > "$HOME/menu-args"
-  fi
-}
-configure_sections
-selected="$(grep -A 1 -- '--selected' "$HOME/menu-args")"
-grep -q '[|]docker$' "$HOME/menu-args"
-[[ "$selected" != *Docker* ]]
-for label in Tailscale Pitchfork 'T3 Code'; do
-  [[ "$selected" == *"$label"* ]]
-done
-"""
-    command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
-    result = linux(f"script -q -e -c {command} /dev/null")
-    assert result.returncode == 0, result.stdout + result.stderr
-
-
-def test_docker_desktop_link_counts_as_installed(linux: Shell, tmp_path: Path) -> None:
-    result = linux(f"""
-command() {{
-  if [[ "$1" == -v && "$2" == docker ]]; then return 1; fi
-  builtin command "$@"
-}}
-DOCKER_CLIENT_LINK={shlex.quote(str(tmp_path / "docker"))}
-if docker_installed; then exit 99; fi
-ln -s /nonexistent/docker "$DOCKER_CLIENT_LINK"
-docker_installed
-""")
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -683,89 +622,6 @@ def test_docker_repository_rejects_other_distributions(
     )
     assert result.returncode != 0
     assert "Ubuntu only" in result.stderr
-
-
-WSL_CONFS = [
-    None,
-    "[boot]\nsystemd=true\n",
-    "[interop]\nenabled=true\n",
-    (
-        "# keep me\n[interop]\nappendWindowsPath = true\nenabled=true\n"
-        "[boot]\nsystemd=true\n"
-    ),
-    "[interop]\nappendWindowsPath=falsehood\n",
-    "[boot]\nappendWindowsPath=false\n",
-]
-
-
-def git_config(path: Path, *args: str) -> list[str]:
-    result = subprocess.run(
-        ["git", "config", "-f", str(path), *args],
-        capture_output=True,
-        text=True,
-    )
-    return result.stdout.split()
-
-
-@pytest.mark.parametrize("conf", WSL_CONFS)
-def test_wsl_interop_step_disables_windows_path_once(
-    linux: Shell, tmp_path: Path, conf: str | None
-) -> None:
-    path = tmp_path / "wsl.conf"
-    if conf is not None:
-        path.write_text(conf)
-    result = linux(f"""
-WSL_CONF={shlex.quote(str(path))}
-run_task() {{ shift; [[ $1 != --sudo ]] || shift; "$@"; }}
-if wsl_windows_path_disabled; then exit 99; fi
-phase_wsl_interop
-phase_wsl_interop
-wsl_windows_path_disabled
-wsl_automount_disabled
-""")
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert git_config(path, "--get-all", "interop.appendWindowsPath") == ["false"]
-    assert git_config(path, "--get-all", "automount.enabled") == ["false"]
-    for line in (conf or "").splitlines():
-        if "interop" not in line and "appendWindowsPath" not in line:
-            assert line in path.read_text(), line
-
-
-@pytest.mark.parametrize(
-    "conf",
-    [
-        "[interop]\nappendWindowsPath=false\n",
-        "[interop]\nappendWindowsPath = false # keep\n",
-        "[Interop]\nappendWindowsPath = False\n",
-    ],
-)
-def test_wsl_windows_path_already_disabled(
-    linux: Shell, tmp_path: Path, conf: str
-) -> None:
-    path = tmp_path / "wsl.conf"
-    path.write_text(conf)
-    result = linux(f"WSL_CONF={shlex.quote(str(path))}; wsl_windows_path_disabled")
-    assert result.returncode == 0, result.stdout + result.stderr
-
-
-def test_wsl_interop_step_only_exists_on_wsl(linux: Shell) -> None:
-    result = linux("setup_step_available wsl_interop")
-    assert result.returncode != 0
-    result = linux("""
-OPTIONAL_STEPS=wsl_interop
-PROFILE=full
-validate_optional_steps
-""")
-    assert "not available on this host" in result.stderr
-    result = linux("""
-host_is_wsl() { return 0; }
-OPTIONAL_STEPS=wsl_interop
-PROFILE=full
-validate_optional_steps
-setup_step_default_selected wsl_interop && exit 99
-setup_step_default_selected wsl_interop wsl_interop
-""")
-    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_docker_client_only_skips_engine_setup(linux: Shell) -> None:
