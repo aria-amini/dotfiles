@@ -21,7 +21,7 @@ Setup never overwrites an existing `chezmoi.toml`; it prints the settings to add
 On Windows, `bootstrap.ps1` does not ask. Save the key to
 `~/.config/chezmoi/age-key.txt`, add the settings below to
 `~/.config/chezmoi/chezmoi.toml` with the `recipient` that
-`chezmoi age-keygen -y ~/.config/chezmoi/age-key.txt` prints, and run
+`chezmoi age-keygen -y $HOME/.config/chezmoi/age-key.txt` prints, and run
 `chezmoi apply`.
 
 ## First-time setup

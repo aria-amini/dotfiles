@@ -29,9 +29,9 @@ with no result has failed: restart it or report it. A Stop in T3 Code silently
 ends every PR watch and delegated task on the thread, and the scheduled tasks
 and thread messages that wake you after it don't mention it. So end every turn
 that waits on GitHub with `watch_pull_request`, even if you think a watch is
-on, and have every retry or backstop prompt you schedule end with it too. After a
-stop, handle the user's message, then, unless they ended the mode, restart any
-delegated task the work still needs. Back off from full send to full stop, and
+on, and have every retry or backstop prompt you schedule end with it too
+while the mode still waits. After a stop, handle the user's message, then,
+unless they ended the mode, restart any delegated task the work still needs. Back off from full send to full stop, and
 tell the user, if the change grows to touch auth, secrets, user data,
 migrations, or production, or cannot be easily reverted.
 
