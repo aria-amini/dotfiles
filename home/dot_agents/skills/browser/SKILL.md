@@ -3,9 +3,9 @@ name: browser
 description:
   'How to use a real browser through the chrome-devtools MCP tools
   (mcp__chrome-devtools__*): which browser each machine connects to, rules
-  for the signed-in browser on Windows, the headless browser and private CA
-  on the devbox, and Playwright batch captures. Read this first for any task
-  that needs a real browser.'
+  for the signed-in browser on Windows and the Mac, the headless browser and
+  private CA on the devbox, and Playwright batch captures. Read this first for
+  any task that needs a real browser.'
 user-invocable: false
 ---
 
@@ -24,10 +24,10 @@ enough; static pages and simple fetches don't need a browser.
 
 | Machine          | Browser                                         | Signed in |
 | ---------------- | ----------------------------------------------- | --------- |
-| Windows          | The user's running Helium (`--autoConnect`)     | Yes       |
+| Windows, Mac     | The user's running Helium (`--autoConnect`)     | Yes       |
 | Devbox (Lima VM) | A headless Chromium the server starts on the VM | No        |
 
-### Windows: the user's own browser
+### Windows and Mac: the user's own browser
 
 - Helium asks the user to allow each new connection. If a tool call hangs or
   cannot connect, ask the user to click Allow in Helium. If the error says

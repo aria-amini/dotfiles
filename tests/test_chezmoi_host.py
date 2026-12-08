@@ -68,9 +68,9 @@ def test_ignore_rules_follow_the_host(host: str, ignored: dict[str, bool]) -> No
 
 @pytest.mark.parametrize(
     ("host", "managed"),
-    [("windows", True), ("linux", True), ("mac", False)],
+    [("windows", True), ("linux", True), ("mac", True)],
 )
-def test_browser_server_is_managed_on_windows_and_the_vm(
+def test_browser_server_is_managed_on_windows_the_mac_and_the_vm(
     host: str, managed: bool
 ) -> None:
     rules = render(".chezmoiignore", host).split()
