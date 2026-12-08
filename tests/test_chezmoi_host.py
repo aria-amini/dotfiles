@@ -56,8 +56,22 @@ def test_host_kind(host: str, os: str, osrelease: str) -> None:
 @pytest.mark.parametrize(
     ("host", "ignored"),
     [
-        ("linux", {".config/lima": True, ".config/caddy-lab": False}),
-        ("mac", {".config/lima": False, ".config/caddy-lab": True}),
+        (
+            "linux",
+            {
+                ".config/lima": True,
+                ".config/caddy-lab": False,
+                ".agents/skills/tailnet-publish": False,
+            },
+        ),
+        (
+            "mac",
+            {
+                ".config/lima": False,
+                ".config/caddy-lab": True,
+                ".agents/skills/tailnet-publish": True,
+            },
+        ),
     ],
 )
 def test_ignore_rules_follow_the_host(host: str, ignored: dict[str, bool]) -> None:

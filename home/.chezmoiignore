@@ -9,6 +9,7 @@
 .config/pitchfork/config.toml
 .local/bin/caddy-start
 .local/bin/caddy-health
+.agents/skills/tailnet-publish
 {{ else }}
 **
 !.ssh{,/**}
