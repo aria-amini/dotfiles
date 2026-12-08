@@ -84,7 +84,7 @@ apply_dotfiles() {
   chezmoi "${args[@]}" || rc=$?
   # --error-on-conflict stops without naming the file, so point to the fix.
   if [[ $rc != 0 && $unattended == true ]]; then
-    echo "If a file changed since chezmoi last wrote it, run 'chezmoi apply' in a terminal to review each conflict." >&2
+    echo "If a file changed since chezmoi last wrote it, run 'chezmoi --source \"$DOTFILES_DIR\" apply' in a terminal to review each conflict." >&2
   fi
   return "$rc"
 }

@@ -29,7 +29,7 @@ if [[ -d $file ]] || [[ $type =~ directory ]]; then
 fi
 
 if [[ $type =~ =binary ]]; then
-  file "$1"
+  file -- "$file"
   exit
 fi
 

@@ -113,6 +113,10 @@ main() {
   if [[ -t 1 && $ASSUME_YES == false ]]; then
     INTERACTIVE=true
   fi
+  # Ask for the age key while stdout is still the terminal; apply_dotfiles uses it later.
+  if has_encrypted_sources && ! age_key_valid; then
+    restore_age_key || true
+  fi
   LOG_FILE="$(mktemp "${TMPDIR:-/tmp}/dotfiles-setup-XXXXXX.log")"
   trap on_err ERR
   exec > >(tee -a "$LOG_FILE") 2>&1
