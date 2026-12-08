@@ -29,7 +29,7 @@ with no result has failed: restart it or report it. A Stop in T3 Code silently
 ends every PR watch and delegated task on the thread, and the scheduled tasks
 and thread messages that wake you after it don't mention it. So end every turn
 that waits on GitHub with `watch_pull_request`, even if you think a watch is
-on, and start every retry or backstop prompt you schedule with it too. After a
+on, and have every retry or backstop prompt you schedule end with it too. After a
 stop, handle the user's message, then, unless they ended the mode, restart any
 delegated task the work still needs. Back off from full send to full stop, and
 tell the user, if the change grows to touch auth, secrets, user data,
@@ -79,7 +79,8 @@ Full stop and full send are the request, so don't ask first. Wait with
 unwatched), `pr-wait --until ready` elsewhere. Never use its autofix or post
 probe comments. A cancelled review may only edit CodeRabbit's reply to your
 request to "Action not completed" and leave a `skipped` CodeRabbit check, so
-the backstop re-reads that reply; if it was cancelled, request again
+the backstop (elsewhere, each check before you wait) re-reads that reply; if it
+was cancelled, request again
 once, and if that is cancelled too, stop at the gate and report it. When it
 is rate limited, schedule the retry in the same turn: add the "available in N
 minutes" wait from its newest comment to that comment's `updated_at` and retry

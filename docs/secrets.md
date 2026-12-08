@@ -13,14 +13,16 @@ skip, and chezmoi ignores the encrypted files (Caddy then does not start).
 With `--yes` or no terminal, pass the key file instead:
 
 ```sh
-DOTFILES_AGE_KEY_FILE=/path/to/age-key.txt bash bootstrap.sh --yes
+DOTFILES_AGE_KEY_FILE=/path/to/age-key.txt bash <(curl -fsSL https://raw.githubusercontent.com/aria-amini/dotfiles/main/bootstrap.sh) --yes
 ```
 
 Setup never overwrites an existing `chezmoi.toml`; it prints the settings to add.
 
 On Windows, `bootstrap.ps1` does not ask. Save the key to
 `~/.config/chezmoi/age-key.txt`, add the settings below to
-`~/.config/chezmoi/chezmoi.toml`, and run `chezmoi apply`.
+`~/.config/chezmoi/chezmoi.toml` with the `recipient` that
+`chezmoi age-keygen -y ~/.config/chezmoi/age-key.txt` prints, and run
+`chezmoi apply`.
 
 ## First-time setup
 

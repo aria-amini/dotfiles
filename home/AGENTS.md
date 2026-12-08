@@ -50,9 +50,9 @@ Worktrees live in `~/.worktrees/<repo>/`.
 
 - **T3 Code** makes one worktree per thread at `~/.worktrees/<repo>/t3-<id>`
   and removes it after the thread's PR merges. Leave those to T3.
-- **Outside T3**, `wt switch --create <branch>` makes one at
-  `~/.worktrees/<repo>/<branch>` and copies ignored files such as `.env` into
-  it. Remove it with `wt remove` when its branch has merged or been abandoned.
+- **Outside T3**, `wt switch --create <branch>` makes one under
+  `~/.worktrees/<repo>/` (`wt list` shows the path) and copies ignored files
+  such as `.env` into it. Remove it with `wt remove` when its branch has merged or been abandoned.
 
 Never reset, rebase, or commit in another thread's worktree, because it can
 drop that thread's unpushed commits. When you move a branch it has checked
