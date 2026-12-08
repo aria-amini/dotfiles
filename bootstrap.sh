@@ -22,7 +22,7 @@ Obtain the dotfiles source, then run macOS or Linux machine setup.
 
 Options:
   --profile PROFILE  Linux setup: core or full (default: full)
-  --with STEPS       Linux optional steps: docker,tailscale,pitchfork,t3,wsl_interop
+  --with STEPS       Linux optional steps: docker,tailscale,pitchfork,t3
   --skip-managed-tools  Linux debug: skip the managed mise tool catalog
   --branch BRANCH    branch to clone into a new source directory
   --source DIR       use a specific chezmoi repository directory
@@ -120,8 +120,9 @@ chezmoi_args=()
 [[ -z $SOURCE_DIR ]] || chezmoi_args+=(--source "$SOURCE_DIR")
 init_args=(--use-builtin-git=true)
 [[ -z $BRANCH ]] || init_args+=(--branch "$BRANCH")
-chezmoi "${chezmoi_args[@]}" init "${init_args[@]}" aria-amini
-DOTFILES_DIR="$(chezmoi "${chezmoi_args[@]}" execute-template '{{ .chezmoi.workingTree }}')"
+# macOS /bin/bash 3.2 treats an empty "${arr[@]}" as unbound under set -u.
+chezmoi ${chezmoi_args[@]+"${chezmoi_args[@]}"} init "${init_args[@]}" aria-amini
+DOTFILES_DIR="$(chezmoi ${chezmoi_args[@]+"${chezmoi_args[@]}"} execute-template '{{ .chezmoi.workingTree }}')"
 export DOTFILES_DIR
 [[ -f "$DOTFILES_DIR/setup/$setup_script" ]] || die "setup/$setup_script is missing from $DOTFILES_DIR; use --source DIR --branch BRANCH for a fresh clone of the setup branch"
 bash "$DOTFILES_DIR/setup/$setup_script"

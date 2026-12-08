@@ -1,10 +1,11 @@
 [tools]
-kubectl = "latest"
-helm = "latest"
-pulumi = "latest"
-railway = "5.62.1"
+"kubectl" = "latest"
+"helm" = "latest"
+"pulumi" = "latest"
+"railway" = "5.62.1"
 "npm:sentry" = "0.47.0"
-"npm:varlock" = "1.21.0"
+"wrangler" = "4.149.0"
+"npm:cf" = "1.0.0-beta.18"
 
 [tools."http:caddy-cf"]
 version = "2.11.6"

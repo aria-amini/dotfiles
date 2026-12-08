@@ -1,7 +1,0 @@
-[tools]
-lazygit = "latest"
-"npm:hunkdiff" = "latest"
-"difftastic" = "latest"
-"github-cli" = "latest"
-"nix:gh-dash" = "latest"
-

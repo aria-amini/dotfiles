@@ -1,0 +1,22 @@
+# Third-party plugins, pinned to upstream commits. chezmoi downloads them on apply.
+
+[".config/fzf/fzf-tab"]
+type = "archive"
+url = "https://github.com/Aloxaf/fzf-tab/archive/e394092c17277c84cb3d234917c4ac1073102ba6.tar.gz"
+exact = true
+stripComponents = 1
+
+# Keep these revs in sync with yazi/package.toml.
+[".config/yazi/plugins/cd-git-root.yazi"]
+type = "archive"
+url = "https://github.com/ciarandg/cd-git-root.yazi/archive/a0e0f4bef420c392f599569dda770f1827569855.tar.gz"
+exact = true
+stripComponents = 1
+
+[".config/yazi/plugins/piper.yazi"]
+type = "archive"
+url = "https://github.com/yazi-rs/plugins/archive/9014ed21f3a62c71907751e8dd5b9f4882124b74.tar.gz"
+exact = true
+stripComponents = 2
+# Only these files: the repo's LICENSE here is a symlink to ../LICENSE.
+include = ["*/piper.yazi", "*/piper.yazi/main.lua", "*/piper.yazi/README.md"]

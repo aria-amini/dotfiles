@@ -1,0 +1,10 @@
+[tools]
+"neovim" = "0.12.5"
+
+# ── Plugin dependencies ──────────────────────────────────────────
+"nix:tree-sitter" = "latest"
+"nix:gcc" = "16.2.0"
+"nix:gnumake" = "latest"
+"make" = "latest"
+"nix:unzip" = "latest"
+"nix:xclip" = "latest"

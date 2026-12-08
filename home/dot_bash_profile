@@ -1,4 +1,4 @@
-# bash login shells (WSL default, servers). zsh uses .zprofile.
+# bash login shells (servers). zsh uses .zprofile.
 # Our setup runs first; the shared ~/.profile (Ubuntu defaults, the nix
 # installer line, vite-plus) is chained in last. Everything here is
 # idempotent so nested login shells don't grow PATH.

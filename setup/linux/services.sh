@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Optional step catalog. Add a step here and define its label, probes, and phase below.
-SETUP_STEPS=(docker tailscale pitchfork t3 wsl_interop)
+SETUP_STEPS=(docker tailscale pitchfork t3)
 T3_VERSION=0.1.7
 
 setup_step_valid() {
@@ -12,11 +12,8 @@ setup_step_valid() {
   return 1
 }
 
-DOCKER_CLIENT_LINK=/usr/bin/docker
-
-# Docker Desktop for Windows links its client into WSL. The link dangles while Desktop is stopped.
 docker_installed() {
-  command -v docker > /dev/null 2>&1 || [[ -L $DOCKER_CLIENT_LINK ]]
+  command -v docker > /dev/null 2>&1
 }
 
 # Ubuntu derivatives report their own codename; Docker publishes the Ubuntu base codename.
@@ -31,26 +28,11 @@ docker_engine_installed() {
   command -v dockerd > /dev/null 2>&1
 }
 
-setup_step_available() {
-  case "$1" in
-  wsl_interop) host_is_wsl ;;
-  *) return 0 ;;
-  esac
-}
-
 # An explicit --with request replaces the defaults for services.
 setup_step_default_selected() {
   local step="$1" requested="${2:-}"
-  [[ $step != mise_tools ]] || return 0
-  if [[ -n $requested ]]; then
-    [[ ,$requested, == *,"$step",* ]]
-    return
-  fi
-  case "$step" in
-  docker) ! host_is_wsl ;;
-  wsl_interop) return 1 ;;
-  *) return 0 ;;
-  esac
+  [[ $step != mise_tools && -n $requested ]] || return 0
+  [[ ,$requested, == *,"$step",* ]]
 }
 
 tailscale_installed() {
@@ -69,7 +51,6 @@ setup_step_label() {
   tailscale) printf 'Tailscale' ;;
   pitchfork) printf 'Pitchfork' ;;
   t3) printf 'T3 Code' ;;
-  wsl_interop) printf 'WSL Windows PATH and automount' ;;
   esac
 }
 
@@ -79,7 +60,6 @@ setup_step_installed() {
   tailscale) tailscale_installed ;;
   pitchfork) [[ -n "$(setup_step_version pitchfork)" ]] ;;
   t3) t3_service_installed ;;
-  wsl_interop) wsl_windows_path_disabled && wsl_automount_disabled ;;
   *) return 1 ;;
   esac
 }
@@ -108,25 +88,6 @@ setup_step_version() {
   printf '%s' "${version%,}"
 }
 
-: "${WSL_CONF:=/etc/wsl.conf}"
-
-# git config is a section-aware INI editor; it keeps other sections and comments.
-wsl_windows_path_disabled() {
-  [[ "$(git config -f "$WSL_CONF" --type=bool --get interop.appendWindowsPath 2> /dev/null)" == false ]]
-}
-
-wsl_automount_disabled() {
-  [[ "$(git config -f "$WSL_CONF" --type=bool --get automount.enabled 2> /dev/null)" == false ]]
-}
-
-phase_wsl_interop() {
-  run_task 'Disabling Windows PATH interop' --sudo \
-    git config -f "$WSL_CONF" --replace-all interop.appendWindowsPath false
-  run_task 'Disabling Windows drive automount' --sudo \
-    git config -f "$WSL_CONF" --replace-all automount.enabled false
-  NOTES+=("WSL interop: run 'wsl.exe --shutdown' on the Windows host to apply appendWindowsPath=false and automount.enabled=false")
-}
-
 phase_docker() {
   if ! docker_installed; then
     local codename
@@ -143,7 +104,7 @@ phase_docker() {
   fi
   show_version Docker 2 docker --version
   if ! docker_engine_installed; then
-    detail 'docker client only (Docker Desktop); skipping group and service setup'
+    detail 'docker client only; skipping group and service setup'
     return
   fi
   if ! id -nG "$USER" | grep -qw docker; then
@@ -212,18 +173,6 @@ phase_pitchfork() {
   fi
 }
 
-write_t3_settings() {
-  # Home and binary paths can contain shell quotes.
-  # shellcheck disable=SC2016
-  run_task 'Writing T3 Code settings' bash -Eeuo pipefail -c '
-    mkdir -p "${2%/*}"
-    settings_tmp="$(mktemp "$2.XXXXXX")"
-    trap "rm -f -- \"\$settings_tmp\"" EXIT
-    jq -n --arg b "$1" "{providers: {opencode: {enabled: true, binaryPath: \$b}}}" > "$settings_tmp"
-    mv -- "$settings_tmp" "$2"
-  ' _ "$1" "$2"
-}
-
 setup_t3_browser() {
   local active runtime_home runtime_bin
   active="$(setup_step_version t3)"
@@ -251,15 +200,10 @@ phase_t3() {
     return
   fi
   if [[ $SKIP_MANAGED_TOOLS == true ]]; then
-    run 'Installing T3 Code prerequisites' --live mise install node opencode jq
+    run 'Installing T3 Code prerequisites' --live mise install node jq
   fi
   detail 'T3 Code installs a systemd user service for pairing remote devices'
-  local opencode_bin t3_settings node_bin_dir
-  opencode_bin="$(mise -C "$DOTFILES_DIR" which opencode)"
-  t3_settings="$HOME/.t3/userdata/settings.json"
-  if [[ ! -f "$t3_settings" ]]; then
-    write_t3_settings "$opencode_bin" "$t3_settings"
-  fi
+  local node_bin_dir
   node_bin_dir="$(dirname "$(mise -C "$DOTFILES_DIR" which node)")"
   if [[ ! -x /usr/bin/g++ ]]; then
     run_task 'Installing build tools' --sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential

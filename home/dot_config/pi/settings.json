@@ -1,9 +1,0 @@
-{
-  "defaultProvider": "zai",
-  "defaultModel": "glm-5.3",
-  "theme": "dark",
-  "packages": [
-    "npm:pi-herdsman"
-  ],
-  "lastChangelogVersion": "0.87.1"
-}

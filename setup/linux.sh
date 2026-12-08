@@ -29,7 +29,6 @@ validate_optional_steps() {
   IFS=, read -r -a steps <<< "$OPTIONAL_STEPS"
   for step in "${steps[@]}"; do
     setup_step_valid "$step" || die "unknown optional step: $step (expected ${expected%, })"
-    setup_step_available "$step" || die "optional step is not available on this host: $step"
   done
   [[ $PROFILE == full || -z $OPTIONAL_STEPS ]] || die '--with requires the full profile'
 }
@@ -39,7 +38,6 @@ choose_setup_steps() {
   local -a selected=() options=()
   local -a ready=()
   for step in mise_tools "${SETUP_STEPS[@]}"; do
-    setup_step_available "$step" || continue
     label="$(setup_step_label "$step")"
     if setup_step_installed "$step"; then
       version="$(setup_step_version "$step")"
@@ -114,6 +112,10 @@ main() {
   cd "$HOME"
   if [[ -t 1 && $ASSUME_YES == false ]]; then
     INTERACTIVE=true
+  fi
+  # Ask for the age key while stdout is still the terminal; apply_dotfiles uses it later.
+  if has_encrypted_sources && ! age_key_valid; then
+    restore_age_key || true
   fi
   LOG_FILE="$(mktemp "${TMPDIR:-/tmp}/dotfiles-setup-XXXXXX.log")"
   trap on_err ERR

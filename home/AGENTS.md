@@ -4,18 +4,25 @@ Global rules for Aria's agents.
 
 ## Environment
 
-Sessions run on a lima Ubuntu VM (arm64). Clients reach it over Tailscale and
-share no filesystem with it.
+I work on three machines. They reach each other over Tailscale and share no
+filesystem:
+
+- **Home server:** Ubuntu, where most sessions run. It is a Lima VM on the Mac
+  for now and moves to its own hardware soon, so don't rely on Lima. Make each
+  URL I must load reachable from my other machines over Tailscale, not only on
+  localhost. Follow the `tailnet-publish` skill to share a URL or file.
+- **Mac:** some sessions run here. I browse on the Mac itself, so localhost
+  URLs are fine.
+- **Desktop:** native Windows, for its browser and other desktop apps.
+
+On every machine:
 
 - Manage home-directory dotfiles with Chezmoi. Edit the sources in your task's
   checkout of the dotfiles repo, never the deployed targets. Then apply only
   the changed targets: `chezmoi apply --source <checkout>/home <target>...`.
   Targets exclude `run_` scripts; after changing one, run
   `chezmoi apply --source <checkout>/home --include scripts`.
-- Make each URL that a client must load reachable from the client network, not
-  server-side localhost. Follow the `tailnet-publish` skill to share a URL or
-  file.
-- The VM has limited memory. Run heavy checks one at a time.
+- The home server VM has limited memory. Run heavy checks there one at a time.
 - GitHub and bot timestamps are in UTC. When you tell the user a time, give it
   in US Eastern time (`9:18 PM ET`), never UTC or Pacific.
 
@@ -39,12 +46,13 @@ Each task works on its own branch in its own worktree. Never work in a main
 checkout (`~/apps/<repo>`, `~/.local/share/chezmoi`); it stays on the default
 branch.
 
-- **T3 Code** makes one worktree per thread at `~/.t3/worktrees/<repo>/t3-<id>`
+Worktrees live in `~/.worktrees/<repo>/`.
+
+- **T3 Code** makes one worktree per thread at `~/.worktrees/<repo>/t3-<id>`
   and removes it after the thread's PR merges. Leave those to T3.
 - **Outside T3**, `wt switch --create <branch>` makes one under
-  `~/.herdr/workspaces/<repo>/` (`wt list` shows its path) and copies ignored files such as `.env`
-  into it. Remove it with `wt remove` when its branch has merged or been
-  abandoned.
+  `~/.worktrees/<repo>/` (`wt list` shows the path) and copies ignored files
+  such as `.env` into it. Remove it with `wt remove` when its branch has merged or been abandoned.
 
 Never reset, rebase, or commit in another thread's worktree, because it can
 drop that thread's unpushed commits. When you move a branch it has checked

@@ -65,6 +65,20 @@ def check_windows_server(server: dict[str, object]) -> None:
     assert args[args.index("--idleTimeout") + 1] == "10m"
 
 
+def check_mac_server(server: dict[str, object]) -> None:
+    assert server["command"] == "npx"
+    args = server["args"]
+    assert isinstance(args, list)
+    assert args[:3] == ["-y", "chrome-devtools-mcp@latest", "--autoConnect"]
+    profile = args[args.index("--userDataDir") + 1]
+    assert Path(profile).parts[-3:] == (
+        "Library",
+        "Application Support",
+        "net.imput.helium",
+    )
+    assert args[args.index("--idleTimeout") + 1] == "10m"
+
+
 def check_devbox_server(server: dict[str, object]) -> None:
     assert str(server["command"]).endswith("chrome-devtools-mcp-headless")
     assert server["args"] == []
@@ -72,7 +86,11 @@ def check_devbox_server(server: dict[str, object]) -> None:
 
 @pytest.mark.parametrize(
     ("os_name", "check"),
-    [("windows", check_windows_server), ("linux", check_devbox_server)],
+    [
+        ("windows", check_windows_server),
+        ("darwin", check_mac_server),
+        ("linux", check_devbox_server),
+    ],
 )
 @pytest.mark.parametrize(
     "existing",

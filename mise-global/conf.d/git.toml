@@ -1,0 +1,6 @@
+[tools]
+"lazygit" = "latest"
+"github-cli" = "latest"
+"difftastic" = "latest"
+"delta" = "latest"
+"npm:hunkdiff" = "latest"
