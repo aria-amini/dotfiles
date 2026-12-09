@@ -7,8 +7,7 @@ Global rules for Aria's agents.
 I work on three machines. They reach each other over Tailscale and share no
 filesystem:
 
-- **Home server:** Ubuntu, where most sessions run. It is a Lima VM on the Mac
-  for now and moves to its own hardware soon, so don't rely on Lima. Make each
+- **Home server:** Omarchy (Arch Linux), where most sessions run. Make each
   URL I must load reachable from my other machines over Tailscale, not only on
   localhost. Follow the `tailnet-publish` skill to share a URL or file.
 - **Mac:** some sessions run here. I browse on the Mac itself, so localhost
@@ -22,7 +21,6 @@ On every machine:
   the changed targets: `chezmoi apply --source <checkout>/home <target>...`.
   Targets exclude `run_` scripts; after changing one, run
   `chezmoi apply --source <checkout>/home --include scripts`.
-- The home server VM has limited memory. Run heavy checks there one at a time.
 - GitHub and bot timestamps are in UTC. When you tell the user a time, give it
   in US Eastern time (`9:18 PM ET`), never UTC or Pacific.
 

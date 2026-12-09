@@ -3,5 +3,5 @@ tld = "dev.ariaamini.com"
 
 [vm]
 user = "aria-amini"
-ip = "100.103.205.111"
-hostname = "lima.tail6c944a.ts.net"
+ip = "100.127.23.80"
+hostname = "home-server.tail6c944a.ts.net"

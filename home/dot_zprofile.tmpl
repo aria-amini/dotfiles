@@ -13,7 +13,7 @@ case ":$PATH:" in
 esac
 
 {{ if eq (includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default ""))) "linux" -}}
-# SSOT for this VM's tailnet address; dev servers bind it so host-side
+# SSOT for the home server's tailnet address; dev servers bind it so host-side
 # devices can reach them. Projects fall back to `tailscale ip -4`.
 export TAILSCALE_IP="{{ .vm.ip }}"
 {{ end }}
