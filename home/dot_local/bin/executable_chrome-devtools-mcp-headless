@@ -20,7 +20,7 @@ common=(--acceptInsecureCerts --no-usage-statistics --no-performance-crux)
 
 # AGENT_BROWSER_URL lets tests point the probe somewhere that never answers.
 agent_browser="${AGENT_BROWSER_URL:-http://127.0.0.1:9222}"
-if curl -fsS --max-time 2 "$agent_browser/json/version" >/dev/null 2>&1; then
+if curl -fsS --noproxy "*" --max-time 2 "$agent_browser/json/version" >/dev/null 2>&1; then
   exec npx -y chrome-devtools-mcp@latest --browserUrl "$agent_browser" "${common[@]}" "$@"
 fi
 

@@ -48,7 +48,8 @@ enough; static pages and simple fetches don't need a browser.
 `~/.local/bin/chrome-devtools-mcp-headless` connects to the agent browser when
 it answers on `127.0.0.1:9222`. That is a headful Chromium on its own virtual
 display, with a persistent profile used only by agents, so sign-ins survive
-between sessions.
+between sessions. The launcher checks once, when the MCP server starts: if the
+agent browser came up later, start a new session to connect to it.
 
 - Sites the user signed into there stay signed in. The same rules as the
   user's own browser apply: ask before anything that sends, posts, buys,
