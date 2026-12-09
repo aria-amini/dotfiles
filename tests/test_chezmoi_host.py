@@ -14,6 +14,11 @@ HOSTS = {
         "kernel": {"osrelease": "6.8.0-generic"},
         "osRelease": {"id": "ubuntu"},
     },
+    "omarchy": {
+        "os": "linux",
+        "kernel": {"osrelease": "7.2.15-1-omarchy"},
+        "osRelease": {"id": "omarchy", "idLike": "arch"},
+    },
     "mac": {"os": "darwin", "kernel": {}, "osRelease": {"id": ""}},
     "windows": {"os": "windows", "kernel": {}, "osRelease": {"id": ""}},
 }
@@ -150,6 +155,17 @@ def test_windows_gets_about_me_only_with_age(
     assert (".agents/skills/about-me" in rules) is not deployed
 
 
+@pytest.mark.parametrize(
+    ("host", "kept"), [("omarchy", True), ("linux", False), ("mac", False)]
+)
+def test_omarchy_keeps_its_ghostty_and_bash_profile(host: str, kept: bool) -> None:
+    rules = render(".chezmoiignore", host).split()
+    assert (".config/ghostty/config" in rules) is kept
+    assert (".bash_profile" in rules) is kept
+    assert ".config/nvim" not in rules
+    assert ".omarchy" not in rules
+
+
 def run_script(
     tmp_path: Path, template: str, host: str, path: str = "/usr/bin:/bin"
 ) -> subprocess.CompletedProcess[str] | None:
@@ -218,3 +234,46 @@ def test_skills_folder_conflict_stops_without_moving(tmp_path: Path) -> None:
 
 def test_skills_folder_script_skips_windows(tmp_path: Path) -> None:
     assert run_script(tmp_path, SKILLS_SCRIPT, "windows") is None
+
+
+NVIM_SCRIPT = "run_before_omarchy_nvim.sh.tmpl"
+
+
+@pytest.mark.parametrize("package_installed", [True, False])
+def test_omarchy_lazyvim_moves_aside(tmp_path: Path, package_installed: bool) -> None:
+    nvim = tmp_path / "home/.config/nvim"
+    nvim.mkdir(parents=True)
+    (nvim / "lazyvim.json").write_text("{}")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    (fake_bin / "pacman").write_text(
+        f"#!/bin/sh\nexit {0 if package_installed else 1}\n"
+    )
+    (fake_bin / "pacman").chmod(0o755)
+
+    result = run_script(tmp_path, NVIM_SCRIPT, "omarchy", f"{fake_bin}:/usr/bin:/bin")
+    assert result is not None and result.returncode == 0, result
+    assert not nvim.exists()
+    backups = list(nvim.parent.glob("nvim.omarchy-*"))
+    assert len(backups) == 1
+    assert (backups[0] / "lazyvim.json").exists()
+    assert ("omarchy pkg drop omarchy-nvim" in result.stdout) is package_installed
+
+    again = run_script(tmp_path, NVIM_SCRIPT, "omarchy", f"{fake_bin}:/usr/bin:/bin")
+    assert again is not None
+    assert (again.returncode, again.stdout) == (0, "")
+
+
+def test_omarchy_nvim_script_leaves_other_configs(tmp_path: Path) -> None:
+    nvim = tmp_path / "home/.config/nvim"
+    nvim.mkdir(parents=True)
+    (nvim / "init.lua").write_text("-- mine")
+    result = run_script(tmp_path, NVIM_SCRIPT, "omarchy")
+    assert result is not None
+    assert (result.returncode, result.stdout) == (0, "")
+    assert (nvim / "init.lua").exists()
+
+
+@pytest.mark.parametrize("host", ["linux", "mac", "windows"])
+def test_nvim_script_runs_only_on_omarchy(tmp_path: Path, host: str) -> None:
+    assert run_script(tmp_path, NVIM_SCRIPT, host) is None
