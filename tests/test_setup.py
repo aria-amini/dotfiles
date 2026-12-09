@@ -25,6 +25,7 @@ def linux(tmp_path: Path) -> Shell:
         "DOTFILES_WITH": "",
         "DOTFILES_SKIP_MANAGED_TOOLS": "false",
         "XDG_CONFIG_HOME": str(tmp_path / ".config"),
+        "XDG_STATE_HOME": str(tmp_path / ".local/state"),
         "HOST_SYSTEMD_DIR": str(tmp_path / "no-systemd"),
     }
 
@@ -52,7 +53,7 @@ def test_transcripts_are_private_and_unique(linux: Shell) -> None:
         result = linux("""
 umask 022
 phase_gum() { :; }
-phase_apt() { :; }
+phase_packages() { :; }
 phase_git() { :; }
 phase_mise() { :; }
 phase_github_notice() { printf 'mock authentication output\n'; }
@@ -170,7 +171,7 @@ configure_sections
 for entry in "${{SECTIONS[@]}}"; do
   printf '%s\n' "${{entry%%|*}}"
 done
-[[ "${{SECTIONS[0]}}" == 'System|apt git mise nix' ]]
+[[ "${{SECTIONS[0]}}" == 'System|packages git mise nix' ]]
 """)
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == sections
@@ -626,6 +627,142 @@ def test_docker_repository_rejects_other_distributions(
     assert "Ubuntu only" in result.stderr
 
 
+ARCH_RELEASE = "ID=arch\n"
+
+
+def fake_host(tmp_path: Path, release: str, *, pacman_databases: bool = True) -> str:
+    """Shell lines that point host facts at a fake os-release and pacman sync dir."""
+    os_release = tmp_path / "os-release"
+    os_release.write_text(release)
+    sync = tmp_path / "pacman-sync"
+    sync.mkdir(exist_ok=True)
+    if pacman_databases:
+        (sync / "core.db").write_text("")
+    return (
+        f"HOST_OS_RELEASE={shlex.quote(str(os_release))}\n"
+        f"HOST_PACMAN_SYNC_DIR={shlex.quote(str(sync))}\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("release", "expected"),
+    [
+        ("ID=ubuntu\n", "apt"),
+        ("ID=debian\n", "apt"),
+        ("ID=linuxmint\nID_LIKE=ubuntu\n", "apt"),
+        ('ID=pop\nID_LIKE="ubuntu debian"\n', "apt"),
+        ("ID=arch\n", "pacman"),
+        ("ID=omarchy\nID_LIKE=arch\n", "pacman"),
+        ("ID=endeavouros\nID_LIKE=arch\n", "pacman"),
+    ],
+)
+def test_package_manager_follows_the_distribution_family(
+    linux: Shell, tmp_path: Path, release: str, expected: str
+) -> None:
+    result = linux(fake_host(tmp_path, release) + "host_package_manager")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout == expected
+
+
+@pytest.mark.parametrize("release", ["ID=fedora\nID_LIKE=rhel\n", "ID=archy\n"])
+def test_unsupported_distribution_fails_before_setup(
+    linux: Shell, tmp_path: Path, release: str
+) -> None:
+    result = linux(
+        fake_host(tmp_path, release)
+        + "phase_gum() { printf 'unexpected install\\n'; }\nmain"
+    )
+    assert result.returncode != 0
+    assert "unsupported Linux distribution" in result.stderr
+    assert "unexpected install" not in result.stdout
+
+
+ARCH_STUBS = """
+need_sudo() { :; }
+run() { printf 'RAN: %s\\n' "$*"; }
+run_task() { run "$@"; }
+show_version() { :; }
+"""
+
+
+def test_arch_base_packages_install_without_a_partial_upgrade(
+    linux: Shell, tmp_path: Path
+) -> None:
+    result = linux(fake_host(tmp_path, ARCH_RELEASE) + ARCH_STUBS + "phase_packages")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.splitlines() == [
+        "RAN: Installing base packages --sudo pacman -S --needed --noconfirm "
+        "xz zsh curl ca-certificates libcap procps-ng"
+    ]
+
+
+def test_arch_without_package_databases_asks_for_an_upgrade(
+    linux: Shell, tmp_path: Path
+) -> None:
+    result = linux(
+        fake_host(tmp_path, ARCH_RELEASE, pacman_databases=False)
+        + ARCH_STUBS
+        + "phase_packages"
+    )
+    assert result.returncode != 0
+    assert "RAN:" not in result.stdout
+    assert "sudo pacman -Syu" in result.stderr
+
+
+def test_arch_git_comes_from_pacman(linux: Shell, tmp_path: Path) -> None:
+    result = linux(
+        fake_host(tmp_path, ARCH_RELEASE)
+        + ARCH_STUBS
+        + """
+git_at_least() { [[ -e "$HOME/git-installed" ]]; }
+run() { printf 'RAN: %s\\n' "$*"; touch "$HOME/git-installed"; }
+phase_git
+"""
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "RAN: Installing Git --sudo pacman -S --needed --noconfirm git" in (
+        result.stdout
+    )
+    assert "ppa" not in result.stdout
+
+
+def test_arch_docker_comes_from_pacman(linux: Shell, tmp_path: Path) -> None:
+    result = linux(
+        fake_host(tmp_path, ARCH_RELEASE)
+        + ARCH_STUBS
+        + """
+docker_installed() { return 1; }
+docker_engine_installed() { return 1; }
+phase_docker
+"""
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.splitlines()[0] == (
+        "RAN: Installing Docker --sudo pacman -S --needed --noconfirm "
+        "docker docker-buildx docker-compose"
+    )
+    assert "download.docker.com" not in result.stdout
+
+
+def test_arch_tailscale_comes_from_pacman(linux: Shell, tmp_path: Path) -> None:
+    result = linux(
+        fake_host(tmp_path, ARCH_RELEASE)
+        + ARCH_STUBS
+        + """
+host_has_systemd() { return 0; }
+tailscale_installed() { return 1; }
+root_plain() { return 0; }
+run_script() { printf 'SCRIPT: %s\\n' "$2"; }
+phase_tailscale
+"""
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.splitlines()[0] == (
+        "RAN: Installing Tailscale --sudo pacman -S --needed --noconfirm tailscale"
+    )
+    assert "SCRIPT:" not in result.stdout
+
+
 def test_docker_client_only_skips_engine_setup(linux: Shell) -> None:
     result = linux("""
 docker_installed() { return 0; }
@@ -676,7 +813,7 @@ def test_full_debug_skip_applies_dotfiles_and_blocks_auto_install(linux: Shell) 
 PROFILE=full
 SKIP_MANAGED_TOOLS=true
 phase_gum() { :; }
-phase_apt() { :; }
+phase_packages() { :; }
 phase_git() { :; }
 phase_mise() { :; }
 phase_github_notice() { :; }

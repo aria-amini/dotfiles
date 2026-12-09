@@ -57,27 +57,44 @@ git_at_least() {
 
 # System
 
-phase_apt() {
+phase_packages() {
   need_sudo
-  local attempt
-  for attempt in 1 2 3; do
-    if run 'Updating package index' --sudo apt-get update; then
-      break
-    fi
-    [[ $attempt != 3 ]] || return 1
-    warn "apt-get update failed; retrying ($attempt/3)"
-    sleep 2
-  done
-  apt_install 'Installing base packages' \
-    software-properties-common xz-utils zsh curl ca-certificates libcap2-bin procps
+  local manager
+  manager="$(host_package_manager)" || return $?
+  case "$manager" in
+  apt)
+    local attempt
+    for attempt in 1 2 3; do
+      if run 'Updating package index' --sudo apt-get update; then
+        break
+      fi
+      [[ $attempt != 3 ]] || return 1
+      warn "apt-get update failed; retrying ($attempt/3)"
+      sleep 2
+    done
+    apt_install 'Installing base packages' \
+      software-properties-common xz-utils zsh curl ca-certificates libcap2-bin procps
+    ;;
+  pacman)
+    pacman_install 'Installing base packages' \
+      xz zsh curl ca-certificates libcap procps-ng
+    ;;
+  esac
   show_version Zsh 1 zsh --version
 }
 
 phase_git() {
   if ! git_at_least 2.41; then
-    run 'Adding the Git repository' --sudo add-apt-repository -y ppa:git-core/ppa
-    apt_install 'Installing Git from ppa:git-core' git
-    git_at_least 2.41 || die 'git >= 2.41 required after ppa install'
+    local manager
+    manager="$(host_package_manager)" || return $?
+    case "$manager" in
+    apt)
+      run 'Adding the Git repository' --sudo add-apt-repository -y ppa:git-core/ppa
+      apt_install 'Installing Git from ppa:git-core' git
+      ;;
+    pacman) pacman_install 'Installing Git' git ;;
+    esac
+    git_at_least 2.41 || die 'git >= 2.41 required after install'
   fi
   show_version Git 2 git --version
 }

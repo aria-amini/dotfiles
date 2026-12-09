@@ -146,6 +146,21 @@ apt_install() {
   run "$label" --sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
 }
 
+# Installs without refreshing the package databases: on Arch, a refresh without
+# a full upgrade (pacman -Sy) can leave a partly upgraded system. Setup leaves
+# the upgrade to the owner and only checks that the databases exist.
+pacman_install() {
+  local label="$1"
+  shift
+  pacman_databases_present \
+    || die 'pacman has no package databases; run a full system upgrade first (sudo pacman -Syu)'
+  run "$label" --sudo pacman -S --needed --noconfirm "$@"
+}
+
+pacman_databases_present() {
+  compgen -G "$HOST_PACMAN_SYNC_DIR/core.db" > /dev/null
+}
+
 run_task() {
   local label="$1"
   run "$@" || return $?

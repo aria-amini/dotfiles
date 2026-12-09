@@ -85,7 +85,7 @@ configure_sections() {
   if [[ $PROFILE == full && $INTERACTIVE == true ]]; then
     choose_setup_steps || return $?
   fi
-  SECTIONS=('System|apt git mise nix' 'Dotfiles|dotfiles')
+  SECTIONS=('System|packages git mise nix' 'Dotfiles|dotfiles')
   if [[ $PROFILE == full ]]; then
     [[ $SKIP_MANAGED_TOOLS == true ]] || SECTIONS+=('Developer Tools|mise_tools')
     local services='' service
@@ -109,6 +109,8 @@ main() {
   *) die "unsupported arch: $(uname -m)" ;;
   esac
   command -v curl > /dev/null 2>&1 || die 'curl is required'
+  # Fail on an unsupported distribution before any install.
+  host_package_manager > /dev/null
   cd "$HOME"
   if [[ -t 1 && $ASSUME_YES == false ]]; then
     INTERACTIVE=true

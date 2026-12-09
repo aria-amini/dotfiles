@@ -28,6 +28,8 @@ On every machine:
 
 ## Version Control
 
+- One PR per task, even when it spans several concerns: split concerns into
+  commits, not PRs. Open separate or stacked PRs only when I ask.
 - Commit each change once it is checked, one commit per concern, so concerns
   don't tangle in the same files. Rewrite freely until a reviewer has seen the
   PR; after that, add fixes as new commits starting with `[review]`.
@@ -36,9 +38,10 @@ On every machine:
 - PRs squash-merge, so the PR title becomes the commit on `main`. Match the
   repo's recent titles.
 - Before review, rebase onto the PR's base branch. After review, merge it in.
-- Stacked PRs live in one native GitHub stack (`gh stack`). When you close or
-  replace a PR in a stack, unstack or rebuild the stack in the same turn.
-  GitHub won't move a closed PR's base, and new PRs land outside the stack.
+- When I ask for stacked PRs, they live in one native GitHub stack
+  (`gh stack`). When you close or replace a PR in a stack, unstack or rebuild
+  the stack in the same turn. GitHub won't move a closed PR's base, and new PRs
+  land outside the stack.
 
 ## Worktrees
 

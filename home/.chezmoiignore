@@ -37,3 +37,9 @@
 .config/personal-secrets
 .agents/skills/about-me
 {{ end }}
+{{ if eq (includeTemplate "omarchy" .chezmoi) "true" }}
+# Omarchy themes Ghostty and tunes it for Hyprland, and its .bash_profile loads
+# its .bashrc. Keep Omarchy's copies.
+.config/ghostty/config
+.bash_profile
+{{ end }}
