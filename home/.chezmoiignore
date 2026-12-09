@@ -30,6 +30,7 @@
 {{ end }}
 {{ if ne $host "linux" }}
 .local/bin/chrome-devtools-mcp-headless
+.config/systemd/user/agent-browser*
 {{ end }}
 {{ if not $age }}
 .config/personal-secrets

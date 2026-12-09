@@ -1,0 +1,31 @@
+{{ if eq (includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default ""))) "linux" -}}
+#!/usr/bin/env bash
+# Install noVNC's web client for the agent browser viewer and start the agent
+# browser (see ~/.config/systemd/user/agent-browser.target). Changing the
+# version or a unit below reruns this script.
+# units: {{ include "dot_config/systemd/user/agent-browser.target" | sha256sum }} {{ include "dot_config/systemd/user/agent-browser-display.service" | sha256sum }} {{ include "dot_config/systemd/user/agent-browser-chromium.service" | sha256sum }} {{ include "dot_config/systemd/user/agent-browser-vnc.service" | sha256sum }} {{ include "dot_config/systemd/user/agent-browser-novnc.service" | sha256sum }}
+set -euo pipefail
+version="1.7.0"
+sha256="b1003a11b6e6e8d8f7f5e5586daae7f8ca651d8aee0aa155ff9ac841c48f52c6"
+dest="${XDG_DATA_HOME:-$HOME/.local/share}/novnc"
+
+if [[ "$(cat "$dest/.version" 2>/dev/null)" != "$version" ]]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL -o "$tmp/novnc.tar.gz" "https://github.com/novnc/noVNC/archive/refs/tags/v$version.tar.gz"
+  echo "$sha256  $tmp/novnc.tar.gz" | sha256sum -c --quiet -
+  mkdir -p "$tmp/src"
+  tar -xzf "$tmp/novnc.tar.gz" -C "$tmp/src" --strip-components=1
+  # websockify serves the directory, so vnc.html must sit at its root.
+  echo "$version" > "$tmp/src/.version"
+  mkdir -p "${dest%/*}"
+  rm -rf "$dest"
+  mv "$tmp/src" "$dest"
+fi
+
+if [[ -n "${XDG_RUNTIME_DIR:-}" ]] && systemctl --user show-environment >/dev/null 2>&1; then
+  systemctl --user daemon-reload
+  systemctl --user enable agent-browser.target
+  systemctl --user restart agent-browser.target
+fi
+{{ end -}}

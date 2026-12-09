@@ -1,0 +1,7 @@
+[Unit]
+Description=Agent browser virtual display (Xvfb :99)
+PartOf=agent-browser.target
+
+[Service]
+ExecStart=/usr/bin/Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp
+Restart=on-failure

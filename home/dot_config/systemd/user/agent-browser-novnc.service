@@ -1,0 +1,10 @@
+[Unit]
+Description=Agent browser noVNC viewer (127.0.0.1:6080)
+PartOf=agent-browser.target
+After=agent-browser-vnc.service
+
+[Service]
+# noVNC's web client, unpacked by run_onchange_after_agent_browser.sh.
+ExecStart=%h/.local/share/mise/shims/uvx --from websockify==0.13.0 websockify --web %h/.local/share/novnc 127.0.0.1:6080 127.0.0.1:5900
+Restart=on-failure
+RestartSec=2
