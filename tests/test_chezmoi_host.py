@@ -79,6 +79,7 @@ def test_host_kind(host: str, os: str, osrelease: str) -> None:
             "mac",
             {
                 ".config/caddy-lab": True,
+                ".config/personal-secrets": True,
                 ".agents/skills/tailnet-publish": True,
             },
         ),
@@ -137,7 +138,8 @@ def render_ignore(tmp_path, config: str, host: str | None = None) -> list[str]:
     ("config", "ignored"), [("", True), ('encryption = "age"\n', False)]
 )
 def test_secrets_wait_for_age(tmp_path, config: str, ignored: bool) -> None:
-    rules = render_ignore(tmp_path, config)
+    # Pinned to linux: the Mac now ignores personal-secrets regardless of age.
+    rules = render_ignore(tmp_path, config, "linux")
     assert (".config/personal-secrets" in rules) is ignored
     assert (".agents/skills/about-me" in rules) is ignored
 
