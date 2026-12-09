@@ -1,16 +1,13 @@
 **/__pycache__
 {{ $host := includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default "")) -}}
 {{ $age := eq (get .chezmoi.config "encryption" | default "") "age" -}}
-{{ if eq $host "linux" }}
-.config/lima
-.lima
-{{ else if eq $host "mac" }}
+{{ if eq $host "mac" }}
 .config/caddy-lab
 .config/pitchfork/config.toml
 .local/bin/caddy-start
 .local/bin/caddy-health
 .agents/skills/tailnet-publish
-{{ else }}
+{{ else if ne $host "linux" }}
 **
 !.ssh{,/**}
 !.config

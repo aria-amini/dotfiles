@@ -71,7 +71,6 @@ def test_host_kind(host: str, os: str, osrelease: str) -> None:
         (
             "linux",
             {
-                ".config/lima": True,
                 ".config/caddy-lab": False,
                 ".agents/skills/tailnet-publish": False,
             },
@@ -79,7 +78,6 @@ def test_host_kind(host: str, os: str, osrelease: str) -> None:
         (
             "mac",
             {
-                ".config/lima": False,
                 ".config/caddy-lab": True,
                 ".agents/skills/tailnet-publish": True,
             },
