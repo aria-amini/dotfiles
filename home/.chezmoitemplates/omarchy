@@ -1,0 +1,2 @@
+{{- /* Input: .chezmoi. Output: true on Omarchy (os-release ID=omarchy), else false. */ -}}
+{{- eq (get (get . "osRelease" | default dict) "id" | default "") "omarchy" -}}

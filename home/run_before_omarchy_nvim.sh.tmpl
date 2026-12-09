@@ -1,0 +1,17 @@
+{{ if eq (includeTemplate "omarchy" .chezmoi) "true" -}}
+#!/usr/bin/env bash
+# Omarchy installs LazyVim into ~/.config/nvim. These dotfiles bring their own
+# Neovim config, and the two do not mix: LazyVim's leftover plugin specs would
+# load alongside ours. Move Omarchy's copy aside once. Silent when there is
+# nothing to move.
+set -euo pipefail
+
+config="$HOME/.config/nvim"
+[[ -f $config/lazyvim.json ]] || exit 0
+backup="$config.omarchy-$(date +%Y%m%d-%H%M%S)"
+mv "$config" "$backup"
+printf "Moved Omarchy's LazyVim config to %s\n" "$backup"
+if pacman -Q omarchy-nvim > /dev/null 2>&1; then
+  printf 'Run omarchy pkg drop omarchy-nvim so Omarchy updates leave ~/.config/nvim alone.\n'
+fi
+{{ end -}}
