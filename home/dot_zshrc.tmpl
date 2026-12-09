@@ -16,7 +16,13 @@ export MISE_TRUSTED_CONFIG_PATHS="$HOME/.worktrees/:$HOME/.t3/worktrees/:$HOME/.
 
 # ── Path ──────────────────────────────────────────────────────
 export PATH="$PATH:/usr/sbin:/sbin"
-[[ -f "$HOME/.vite-plus/env" ]] && . "$HOME/.vite-plus/env"
+# Vite+ 1.9+ writes its env under XDG config; older installs used ~/.vite-plus.
+# Naming the XDG path here also stops `vp env setup` from appending its own
+# source line to .zshrc and .zshenv on every install.
+_vp_env="${XDG_CONFIG_HOME:-$HOME/.config}/vite-plus/env"
+[[ -f $_vp_env ]] || _vp_env="$HOME/.vite-plus/env"
+[[ -f $_vp_env ]] && . "$_vp_env"
+unset _vp_env
 
 # ── History ───────────────────────────────────────────────────
 HISTFILE="$HOME/.zsh_history"

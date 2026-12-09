@@ -1,6 +1,5 @@
 import os
 import pwd
-import shlex
 import shutil
 import subprocess
 import tomllib
@@ -121,23 +120,24 @@ def test_tls_modifier_rejects_invalid_input_without_output(
 
 def test_caddy_start_uses_live_address_and_local_token(linux: Shell) -> None:
     result = linux(r"""
-mkdir -p "$HOME/.config/personal-secrets" "$HOME/bin"
-printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' 'mise "$@"' > "$HOME/bin/mise"
-chmod +x "$HOME/bin/mise"
-export PATH="$HOME/bin:$PATH"
+mkdir -p "$HOME/.config/personal-secrets" "$HOME/.local/share/caddy-cf"
 printf 'export CF_API_TOKEN=local-token\n' > "$HOME/.config/personal-secrets/caddy.env"
+cat > "$HOME/.local/share/caddy-cf/caddy-cf" <<'CADDY'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $CADDY_BIND == 100.64.0.2 ]]
+[[ $CF_API_TOKEN == local-token ]]
+[[ $# == 3 && $1 == run && $2 == --config ]]
+[[ $3 == "$HOME/.config/caddy-lab/Caddyfile" ]]
+printf started > "$HOME/started"
+CADDY
+chmod +x "$HOME/.local/share/caddy-cf/caddy-cf"
 export CF_API_TOKEN=old
 tailscale() { printf '100.64.0.2\n'; }
 ip() { printf '    inet 100.64.0.2/32 scope global tailscale0\n'; }
-mise() {
-  [[ $MISE_AUTO_INSTALL == false ]]
-  [[ $CADDY_BIND == 100.64.0.2 ]]
-  [[ $CF_API_TOKEN == local-token ]]
-  [[ "$*" == "exec http:caddy-cf -- caddy-cf run --config "* ]]
-  [[ ${!#} == "$HOME/.config/caddy-lab/Caddyfile" ]]
-}
-export -f mise tailscale ip
+export -f tailscale ip
 bash "$DOTFILES_DIR/home/dot_local/bin/executable_caddy-start"
+test -s "$HOME/started"
 """)
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -186,26 +186,46 @@ cat "$HOME/calls"
     ]
 
 
-@pytest.mark.parametrize("first_port", [0, 443, 1024])
-def test_caddy_install_grants_bind_permission_when_required(
-    linux: Shell, first_port: int
-) -> None:
-    hook = mise_tools()["http:caddy-cf"]["postinstall"]
-    result = linux(
-        f"FIRST_PORT={first_port}\nHOOK={shlex.quote(hook)}\n"
-        + r"""
-export FIRST_PORT MISE_TOOL_INSTALL_PATH="$HOME/mise installs/caddy"
+CADDY_BUILD_STUBS = r"""
+CADDY_CF_DIR="$HOME/caddy-cf"
+# Setup runs mise through env, so the stub must be a file on PATH.
+mkdir -p "$HOME/bin"
+cat > "$HOME/bin/mise" <<'MISE'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $1 == exec && $2 == go && $3 == -- && $4 == go && $5 == build ]]
+[[ $GOFLAGS == -mod=readonly && $GOTOOLCHAIN == local ]]
+[[ " $* " == *" -C $DOTFILES_DIR/setup/linux/caddy-cf "* ]]
+printf built >> "$HOME/builds"
+printf '#!/bin/sh\n' > "${@: -2:1}"
+chmod +x "${@: -2:1}"
+MISE
+chmod +x "$HOME/bin/mise"
+PATH="$HOME/bin:$PATH"
 sysctl() {
   [[ "$*" == '-n net.ipv4.ip_unprivileged_port_start' ]]
   printf '%s\n' "$FIRST_PORT"
 }
 sudo() {
   [[ $# == 3 && $1 == setcap && $2 == cap_net_bind_service=+ep ]]
-  [[ $3 == "$MISE_TOOL_INSTALL_PATH/caddy-cf" ]]
+  [[ $3 == "$CADDY_CF_DIR/caddy-cf.new" ]]
   printf granted > "$HOME/capability"
 }
-export -f sysctl sudo
-bash -e -c "$HOOK"
+need_sudo() { :; }
+"""
+
+
+@pytest.mark.parametrize("first_port", [0, 443, 1024])
+def test_caddy_build_grants_bind_permission_when_required(
+    linux: Shell, first_port: int
+) -> None:
+    result = linux(
+        f"FIRST_PORT={first_port}\n"
+        + CADDY_BUILD_STUBS
+        + r"""
+build_caddy_cf
+test -x "$CADDY_CF_DIR/caddy-cf"
+test ! -e "$CADDY_CF_DIR/caddy-cf.new"
 if [[ $FIRST_PORT -gt 443 ]]; then
   test -s "$HOME/capability"
 else
@@ -214,3 +234,33 @@ fi
 """
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_caddy_build_skips_an_unchanged_module(linux: Shell) -> None:
+    result = linux(
+        "FIRST_PORT=0\n"
+        + CADDY_BUILD_STUBS
+        + r"""
+build_caddy_cf
+build_caddy_cf
+[[ $(cat "$HOME/builds") == built ]]
+printf 'stale\n' > "$CADDY_CF_DIR/stamp"
+build_caddy_cf
+[[ $(cat "$HOME/builds") == builtbuilt ]]
+"""
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_caddy_module_pins_its_dependencies() -> None:
+    module = ROOT / "setup/linux/caddy-cf"
+    go_mod = (module / "go.mod").read_text()
+    assert "github.com/caddyserver/caddy/v2 v" in go_mod
+    assert "github.com/caddy-dns/cloudflare v" in go_mod
+    go_sum = (module / "go.sum").read_text()
+    for dependency in (
+        "github.com/caddyserver/caddy/v2",
+        "github.com/caddy-dns/cloudflare",
+    ):
+        assert f"{dependency} " in go_sum
+    assert "go" in mise_tools()

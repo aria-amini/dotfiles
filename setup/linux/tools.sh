@@ -106,6 +106,13 @@ phase_shell() {
     run 'Setting Zsh as the default shell' --sudo usermod -s "$zsh_path" "$USER"
     NOTES+=('Open a new login session to use Zsh.')
   fi
+  # A lingering systemd user manager outlives logins and keeps the SHELL it
+  # started with, and new desktop sessions inherit it. Point it at Zsh too.
+  local manager_env
+  if host_has_systemd && manager_env="$(systemctl --user show-environment 2> /dev/null)" \
+    && ! grep -qxF "SHELL=$zsh_path" <<< "$manager_env"; then
+    systemctl --user set-environment SHELL="$zsh_path"
+  fi
   ok 'Login shell' 'Zsh'
 }
 
@@ -144,6 +151,34 @@ phase_mise_tools() {
   fi
   run 'Installing managed tools' --live mise install
   ok 'Managed tools' 'up to date'
+  build_caddy_cf
+}
+
+# Caddy with the Cloudflare DNS plugin, built from the pinned module in
+# setup/linux/caddy-cf. go.sum pins every dependency, so the build never trusts
+# an on-demand binary. A stamp of the module's files skips unchanged rebuilds.
+: "${CADDY_CF_DIR:=$HOME/.local/share/caddy-cf}"
+build_caddy_cf() {
+  local source="$DOTFILES_DIR/setup/linux/caddy-cf" stamp first_port
+  stamp="$(cat "$source/go.mod" "$source/go.sum" "$source/main.go" | sha256sum)"
+  stamp="${stamp%% *}"
+  if [[ -x $CADDY_CF_DIR/caddy-cf && $(cat "$CADDY_CF_DIR/stamp" 2> /dev/null) == "$stamp" ]]; then
+    ok 'Caddy' 'up to date'
+    return
+  fi
+  mkdir -p "$CADDY_CF_DIR"
+  # go build -C keeps mise out of the repo, whose mise.toml may be untrusted.
+  run 'Building Caddy from source' env GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
+    mise exec go -- go build -C "$source" -trimpath -ldflags='-s -w' \
+    -o "$CADDY_CF_DIR/caddy-cf.new" . || return $?
+  first_port="$(sysctl -n net.ipv4.ip_unprivileged_port_start)"
+  if ((first_port > 443)); then
+    run 'Allowing Caddy to bind port 443' --sudo \
+      setcap cap_net_bind_service=+ep "$CADDY_CF_DIR/caddy-cf.new" || return $?
+  fi
+  mv -f "$CADDY_CF_DIR/caddy-cf.new" "$CADDY_CF_DIR/caddy-cf"
+  printf '%s\n' "$stamp" > "$CADDY_CF_DIR/stamp"
+  ok 'Caddy' 'built from source'
 }
 
 phase_dotfiles() {

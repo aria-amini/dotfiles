@@ -28,6 +28,15 @@ docker_engine_installed() {
   command -v dockerd > /dev/null 2>&1
 }
 
+# Ready means set up, not just installed. Omarchy ships Docker and pacman leaves
+# services disabled, so an installed binary can still need its setup step.
+docker_ready() {
+  docker_installed || return 1
+  docker_engine_installed || return 0
+  id -nG "$USER" | grep -qw docker || return 1
+  ! host_has_systemd || systemctl is-enabled --quiet docker
+}
+
 # An explicit --with request replaces the defaults for services.
 setup_step_default_selected() {
   local step="$1" requested="${2:-}"
@@ -38,6 +47,14 @@ setup_step_default_selected() {
 tailscale_installed() {
   command -v tailscale > /dev/null 2>&1 \
     || [[ "$(dpkg-query -W -f='${Status}' tailscale 2> /dev/null)" == 'install ok installed' ]]
+}
+
+tailscale_ready() {
+  tailscale_installed || return 1
+  if host_has_systemd; then
+    systemctl is-enabled --quiet tailscaled || return 1
+  fi
+  tailscale status > /dev/null 2>&1
 }
 
 t3_service_installed() {
@@ -56,8 +73,8 @@ setup_step_label() {
 
 setup_step_installed() {
   case "$1" in
-  docker) docker_installed ;;
-  tailscale) tailscale_installed ;;
+  docker) docker_ready ;;
+  tailscale) tailscale_ready ;;
   pitchfork) [[ -n "$(setup_step_version pitchfork)" ]] ;;
   t3) t3_service_installed ;;
   *) return 1 ;;
