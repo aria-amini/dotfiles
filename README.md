@@ -58,9 +58,10 @@ explains its use.
   no user session is running, and doesn't rerun on its own. Fix the cause,
   then run `systemctl --user daemon-reload` and
   `systemctl --user enable --now agent-browser.target`. Sign in to sites
-  through the viewer once; agents keep those sign-ins. When the agent browser
-  is down, the MCP launcher falls back to a headless Playwright Chromium with
-  a throwaway profile (`npx playwright install chromium`).
+  through the viewer once; agents keep those sign-ins. The MCP launcher checks
+  for the agent browser once, when a session starts; if it is down then, the
+  session uses a headless Playwright Chromium with a throwaway profile
+  (`npx playwright install chromium`) until you start a new one.
 - **Windows:** attaches to your running Helium browser and its sign-ins. Update
   Helium to 144 or later, turn on remote debugging at
   `chrome://inspect/#remote-debugging`, and start a new Claude Code session.
