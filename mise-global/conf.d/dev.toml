@@ -23,6 +23,7 @@
 # ── Other runtimes ───────────────────────────────────────────────
 "rust" = "latest"
 "dotnet" = "10"
+"go" = "1.27"   # also builds caddy-cf on Linux
 
 # ── Databases ────────────────────────────────────────────────────
 "nix:postgresql_18" = "latest"
