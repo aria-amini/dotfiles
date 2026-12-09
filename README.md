@@ -4,7 +4,8 @@ Personal machine setup managed with chezmoi and mise.
 
 ## Install
 
-macOS and Linux:
+macOS and Linux (Ubuntu, Debian, or Arch and its derivatives such as Omarchy;
+setup picks apt or pacman from `/etc/os-release`):
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/aria-amini/dotfiles/main/bootstrap.sh)

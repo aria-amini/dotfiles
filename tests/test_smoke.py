@@ -9,10 +9,20 @@ pytestmark = [pytest.mark.e2e, pytest.mark.timeout(1200)]
 SNAPSHOT = Path(__file__).with_name("snapshots") / "linux-core.txt"
 ARTIFACTS = ROOT / ".pytest_cache" / "smoke"
 
-PREPARE = """
+INSTALL_PREREQUISITES = {
+    "ubuntu:24.04": """
 set -eu
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates sudo
+""",
+    # A full upgrade, never -Sy alone: setup installs from these databases.
+    "archlinux:latest": """
+set -eu
+pacman -Syu --noconfirm curl ca-certificates sudo
+""",
+}
+
+PREPARE = """
 useradd --create-home --shell /bin/bash smoke
 printf 'smoke ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/smoke
 chmod 0440 /etc/sudoers.d/smoke
@@ -92,6 +102,7 @@ def execute(
     container: DockerContainer,
     script: str,
     name: str,
+    artifacts: Path,
     *,
     user: str = "smoke",
     tty: bool = False,
@@ -110,24 +121,27 @@ def execute(
     )
     assert isinstance(result.output, bytes)
     output = result.output.decode("utf-8", errors="replace")
-    ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    (ARTIFACTS / f"{name}.log").write_text(output)
+    artifacts.mkdir(parents=True, exist_ok=True)
+    (artifacts / f"{name}.log").write_text(output)
     assert result.exit_code == 0, f"{name} failed:\n{output}"
     return output
 
 
-def test_linux_core_setup() -> None:
+@pytest.mark.parametrize("image", sorted(INSTALL_PREREQUISITES))
+def test_linux_core_setup(image: str) -> None:
+    artifacts = ARTIFACTS / image.split(":")[0]
     with (
-        DockerContainer("ubuntu:24.04", docker_client_kw={"timeout": 1200})
+        DockerContainer(image, docker_client_kw={"timeout": 1200})
         .with_volume_mapping(str(ROOT), "/source", mode="ro")
         .with_command("sleep infinity")
     ) as container:
-        execute(container, PREPARE, "prepare", user="root")
-        output = execute(container, INSTALL, "install")
+        prepare = INSTALL_PREREQUISITES[image] + PREPARE
+        execute(container, prepare, "prepare", artifacts, user="root")
+        output = execute(container, INSTALL, "install", artifacts)
         actual = progress_snapshot(output)
-        (ARTIFACTS / "progress.txt").write_text(actual)
-        execute(container, VERIFY, "verify")
-        colors = execute(container, VERIFY_COLOR, "colors", tty=True)
+        (artifacts / "progress.txt").write_text(actual)
+        execute(container, VERIFY, "verify", artifacts)
+        colors = execute(container, VERIFY_COLOR, "colors", artifacts, tty=True)
         assert "\x1b[38;5;82m" in colors
         assert "\x1b]11;" not in colors
         assert "\x1b[6n" not in colors

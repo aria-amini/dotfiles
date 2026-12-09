@@ -90,17 +90,12 @@ setup_step_version() {
 
 phase_docker() {
   if ! docker_installed; then
-    local codename
-    codename="$(ubuntu_codename)"
-    run_task 'Creating the Docker key directory' --sudo install -m 0755 -d /etc/apt/keyrings
-    run_task 'Downloading the Docker key' --sudo curl -fsSL --retry 3 \
-      https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-    run_task 'Setting Docker key permissions' --sudo chmod a+r /etc/apt/keyrings/docker.asc
-    run_task 'Adding the Docker repository' --sudo tee /etc/apt/sources.list.d/docker.list \
-      <<< "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${codename} stable"
-    run_task 'Updating the Docker package index' --sudo apt-get update
-    apt_install 'Installing Docker' \
-      docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    local manager
+    manager="$(host_package_manager)" || return $?
+    case "$manager" in
+    apt) install_docker_apt ;;
+    pacman) pacman_install 'Installing Docker' docker docker-buildx docker-compose ;;
+    esac
   fi
   show_version Docker 2 docker --version
   if ! docker_engine_installed; then
@@ -118,6 +113,20 @@ phase_docker() {
   fi
 }
 
+install_docker_apt() {
+  local codename
+  codename="$(ubuntu_codename)"
+  run_task 'Creating the Docker key directory' --sudo install -m 0755 -d /etc/apt/keyrings
+  run_task 'Downloading the Docker key' --sudo curl -fsSL --retry 3 \
+    https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  run_task 'Setting Docker key permissions' --sudo chmod a+r /etc/apt/keyrings/docker.asc
+  run_task 'Adding the Docker repository' --sudo tee /etc/apt/sources.list.d/docker.list \
+    <<< "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${codename} stable"
+  run_task 'Updating the Docker package index' --sudo apt-get update
+  apt_install 'Installing Docker' \
+    docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+}
+
 phase_tailscale() {
   if ! host_has_systemd; then
     detail 'no systemd; skipping Tailscale service setup'
@@ -125,7 +134,12 @@ phase_tailscale() {
   fi
   need_sudo
   if ! tailscale_installed; then
-    run_script 'Installing Tailscale' https://tailscale.com/install.sh sh
+    local manager
+    manager="$(host_package_manager)" || return $?
+    case "$manager" in
+    apt) run_script 'Installing Tailscale' https://tailscale.com/install.sh sh ;;
+    pacman) pacman_install 'Installing Tailscale' tailscale ;;
+    esac
   fi
   show_version Tailscale 0 tailscale version
   run_task 'Enabling tailscaled' --sudo systemctl enable --now tailscaled
@@ -206,7 +220,15 @@ phase_t3() {
   local node_bin_dir
   node_bin_dir="$(dirname "$(mise -C "$DOTFILES_DIR" which node)")"
   if [[ ! -x /usr/bin/g++ ]]; then
-    run_task 'Installing build tools' --sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential
+    local manager
+    manager="$(host_package_manager)" || return $?
+    case "$manager" in
+    apt) run_task 'Installing build tools' --sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential ;;
+    pacman)
+      pacman_install 'Installing build tools' base-devel
+      ok 'Installing build tools'
+      ;;
+    esac
   fi
   local fresh=false
   t3_service_installed || fresh=true
