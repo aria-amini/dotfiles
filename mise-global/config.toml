@@ -5,6 +5,14 @@ _.file = [{ path = "~/.env" }]
 experimental = true
 minimum_release_age = "1d"
 idiomatic_version_file_enable_tools = ["node"]
+# Only my own repos live here, and T3 runs the Claude CLI from fresh clones and
+# worktrees before anyone can run `mise trust` in them.
+trusted_config_paths = [
+  "~/.local/share/chezmoi",
+  "~/apps",
+  "~/.worktrees",
+  "~/.t3/worktrees",
+]
 
 [plugins]
 nix = "https://github.com/jbadeau/mise-nix.git"
