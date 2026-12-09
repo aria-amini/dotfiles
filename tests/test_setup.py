@@ -374,23 +374,65 @@ grep -q 'live output' "$LOG_FILE"
     assert f"completed with {status}" in result.stdout
 
 
-def test_installed_services(linux: Shell) -> None:
-    result = linux("""
+SERVICES_SET_UP = """
+HOST_SYSTEMD_DIR="$HOME/systemd"
+mkdir -p "$HOST_SYSTEMD_DIR"
 docker() { :; }
+dockerd() { :; }
 tailscale() { :; }
+id() { printf 'tester wheel docker\\n'; }
+systemctl() { [[ $1 == is-enabled && $2 == --quiet ]]; }
+"""
+
+
+def test_installed_services(linux: Shell) -> None:
+    result = linux(
+        SERVICES_SET_UP
+        + """
 mkdir -p "$XDG_CONFIG_HOME/systemd/user"
 touch "$XDG_CONFIG_HOME/systemd/user/t3code.service"
 for step in docker tailscale t3; do
   setup_step_installed "$step"
   setup_step_label "$step"; printf '\n'
 done
-""")
+"""
+    )
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
         "Docker",
         "Tailscale",
         "T3 Code",
     ]
+
+
+@pytest.mark.parametrize(
+    ("step", "gap"),
+    [
+        ("docker", "id() { printf 'tester wheel\\n'; }"),
+        ("docker", "systemctl() { [[ $3 != docker ]]; }"),
+        ("tailscale", "systemctl() { [[ $3 != tailscaled ]]; }"),
+        ("tailscale", "tailscale() { [[ $1 != status ]]; }"),
+    ],
+)
+def test_installed_but_unconfigured_services_are_not_ready(
+    linux: Shell, step: str, gap: str
+) -> None:
+    result = linux(
+        SERVICES_SET_UP + gap + f"\nif setup_step_installed {step}; then exit 99; fi"
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_docker_client_without_engine_is_ready(linux: Shell) -> None:
+    result = linux("""
+docker() { :; }
+command() {
+  if [[ "$1" == -v && "$2" == dockerd ]]; then return 1; fi
+  builtin command "$@"
+}
+setup_step_installed docker
+""")
+    assert result.returncode == 0, result.stderr
 
 
 def test_absent_services_and_residual_package_are_not_installed(linux: Shell) -> None:
@@ -513,8 +555,8 @@ source "$DOTFILES_DIR/setup/linux.sh"
 PROFILE=full
 INTERACTIVE=true
 SKIP_MANAGED_TOOLS={skip}
-docker() {{ :; }}
-tailscale() {{ :; }}
+docker_ready() {{ :; }}
+tailscale_ready() {{ :; }}
 setup_step_version() {{ printf '1.2.3'; }}
 mkdir -p "$XDG_CONFIG_HOME/systemd/user"
 touch "$XDG_CONFIG_HOME/systemd/user/t3code.service"
