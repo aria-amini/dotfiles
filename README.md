@@ -53,12 +53,14 @@ explains its use.
   Chromium on a virtual display (Xvfb `:99`) with its own persistent profile,
   DevTools on `127.0.0.1:9222`, and a noVNC viewer on `127.0.0.1:6080` that
   Tailscale Serve publishes on `:8445`. `run_onchange_after_agent_browser.sh`
-  installs a pinned noVNC and starts them once `xorg-server-xvfb`, `chromium`,
-  `x11vnc`, and mise's `uv` are installed; without a user session it skips the start, so
-  run `systemctl --user enable --now agent-browser.target` later. Sign in to sites through the viewer
-  once; agents keep those sign-ins. When the agent browser is down, the MCP
-  launcher falls back to a headless Playwright Chromium with a throwaway
-  profile (`npx playwright install chromium`).
+  installs a pinned noVNC and starts them. It skips the start when
+  `xorg-server-xvfb`, `chromium`, `x11vnc`, or mise's `uv` is missing, or when
+  no user session is running, and doesn't rerun on its own. Fix the cause,
+  then run `systemctl --user daemon-reload` and
+  `systemctl --user enable --now agent-browser.target`. Sign in to sites
+  through the viewer once; agents keep those sign-ins. When the agent browser
+  is down, the MCP launcher falls back to a headless Playwright Chromium with
+  a throwaway profile (`npx playwright install chromium`).
 - **Windows:** attaches to your running Helium browser and its sign-ins. Update
   Helium to 144 or later, turn on remote debugging at
   `chrome://inspect/#remote-debugging`, and start a new Claude Code session.
