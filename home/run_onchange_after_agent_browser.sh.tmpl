@@ -29,6 +29,8 @@ missing=()
 for bin in Xvfb chromium x11vnc; do
   [[ -x "/usr/bin/$bin" ]] || missing+=("$bin")
 done
+# The viewer runs websockify through mise's uv, which core installs skip.
+[[ -x "$HOME/.local/share/mise/shims/uvx" ]] || missing+=("uv (mise install uv)")
 if ((${#missing[@]})); then
   echo "agent browser: not started; install ${missing[*]} (Arch: xorg-server-xvfb chromium x11vnc), then run: systemctl --user daemon-reload && systemctl --user enable --now agent-browser.target" >&2
 elif [[ -n "${XDG_RUNTIME_DIR:-}" ]] && systemctl --user show-environment >/dev/null 2>&1; then

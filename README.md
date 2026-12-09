@@ -54,7 +54,7 @@ explains its use.
   DevTools on `127.0.0.1:9222`, and a noVNC viewer on `127.0.0.1:6080` that
   Tailscale Serve publishes on `:8445`. `run_onchange_after_agent_browser.sh`
   installs a pinned noVNC and starts them once `xorg-server-xvfb`, `chromium`,
-  and `x11vnc` are installed; without a user session it skips the start, so
+  `x11vnc`, and mise's `uv` are installed; without a user session it skips the start, so
   run `systemctl --user enable --now agent-browser.target` later. Sign in to sites through the viewer
   once; agents keep those sign-ins. When the agent browser is down, the MCP
   launcher falls back to a headless Playwright Chromium with a throwaway
