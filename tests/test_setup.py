@@ -25,6 +25,7 @@ def linux(tmp_path: Path) -> Shell:
         "DOTFILES_WITH": "",
         "DOTFILES_SKIP_MANAGED_TOOLS": "false",
         "XDG_CONFIG_HOME": str(tmp_path / ".config"),
+        "XDG_STATE_HOME": str(tmp_path / ".local/state"),
         "HOST_SYSTEMD_DIR": str(tmp_path / "no-systemd"),
     }
 
