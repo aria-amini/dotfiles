@@ -106,6 +106,13 @@ phase_shell() {
     run 'Setting Zsh as the default shell' --sudo usermod -s "$zsh_path" "$USER"
     NOTES+=('Open a new login session to use Zsh.')
   fi
+  # A lingering systemd user manager outlives logins and keeps the SHELL it
+  # started with, and new desktop sessions inherit it. Point it at Zsh too.
+  local manager_env
+  if host_has_systemd && manager_env="$(systemctl --user show-environment 2> /dev/null)" \
+    && ! grep -qxF "SHELL=$zsh_path" <<< "$manager_env"; then
+    systemctl --user set-environment SHELL="$zsh_path"
+  fi
   ok 'Login shell' 'Zsh'
 }
 

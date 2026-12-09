@@ -1087,3 +1087,44 @@ run_task() { return 17; }
 setup_t3_browser
 """)
     assert result.returncode == 17, result.stdout + result.stderr
+
+
+SHELL_STUBS = r"""
+HOST_SYSTEMD_DIR="$HOME/systemd"
+mkdir -p "$HOST_SYSTEMD_DIR"
+zsh() { :; }
+command() {
+  if [[ "$1" == -v && "$2" == zsh ]]; then printf '/usr/bin/zsh\n'; return; fi
+  builtin command "$@"
+}
+getent() { printf 'tester:x:1000:1000::/home/tester:/usr/bin/zsh\n'; }
+"""
+
+
+@pytest.mark.parametrize(
+    ("manager", "expected"),
+    [
+        ("printf 'PATH=/usr/bin\\nSHELL=/usr/bin/bash\\n'", "SHELL=/usr/bin/zsh"),
+        ("printf 'SHELL=/usr/bin/zsh\\n'", ""),
+        ("return 1", ""),
+    ],
+)
+def test_login_shell_updates_a_stale_user_manager(
+    linux: Shell, manager: str, expected: str
+) -> None:
+    result = linux(
+        SHELL_STUBS
+        + f"""
+systemctl() {{
+  [[ $1 == --user ]] || return 1
+  case $2 in
+  show-environment) {manager} ;;
+  set-environment) printf '%s' "$3" > "$HOME/manager-shell" ;;
+  esac
+}}
+phase_shell > /dev/null
+cat "$HOME/manager-shell" 2> /dev/null || true
+"""
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout == expected
