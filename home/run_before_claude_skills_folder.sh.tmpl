@@ -1,0 +1,27 @@
+{{ if ne .chezmoi.os "windows" -}}
+#!/usr/bin/env bash
+# ~/.claude/skills becomes a link to ~/.agents/skills (dot_claude/symlink_skills.tmpl).
+# Tools such as Omarchy create it as a folder first, which chezmoi will not
+# replace, so move its entries into ~/.agents/skills. Silent when there is
+# nothing to move.
+set -euo pipefail
+
+claude="$HOME/.claude/skills"
+agents="$HOME/.agents/skills"
+[[ -d $claude && ! -L $claude ]] || exit 0
+mkdir -p "$agents"
+shopt -s dotglob nullglob
+for entry in "$claude"/*; do
+  target="$agents/${entry##*/}"
+  if [[ ! -e $target && ! -L $target ]]; then
+    mv "$entry" "$target"
+  elif [[ -L $entry && -L $target && "$(readlink "$entry")" == "$(readlink "$target")" ]]; then
+    rm "$entry"
+  else
+    printf '%s and %s differ. Merge them by hand, then rerun chezmoi apply.\n' "$entry" "$target" >&2
+    exit 1
+  fi
+done
+rmdir "$claude"
+printf 'Moved ~/.claude/skills into ~/.agents/skills\n'
+{{ end -}}

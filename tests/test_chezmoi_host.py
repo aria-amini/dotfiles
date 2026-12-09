@@ -1,14 +1,21 @@
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 from conftest import ROOT
 
 HOME_SOURCE = ROOT / "home"
+# --override-data merges into the real host's data, so every host sets
+# osRelease.id to keep the machine running the tests from leaking in.
 HOSTS = {
-    "linux": {"os": "linux", "kernel": {"osrelease": "6.8.0-generic"}},
-    "mac": {"os": "darwin", "kernel": {}},
-    "windows": {"os": "windows", "kernel": {}},
+    "linux": {
+        "os": "linux",
+        "kernel": {"osrelease": "6.8.0-generic"},
+        "osRelease": {"id": "ubuntu"},
+    },
+    "mac": {"os": "darwin", "kernel": {}, "osRelease": {"id": ""}},
+    "windows": {"os": "windows", "kernel": {}, "osRelease": {"id": ""}},
 }
 
 
@@ -141,3 +148,73 @@ def test_windows_gets_about_me_only_with_age(
     rules = render_ignore(tmp_path, config, "windows")
     assert ("!.agents/skills/about-me{,/**}" in rules) is deployed
     assert (".agents/skills/about-me" in rules) is not deployed
+
+
+def run_script(
+    tmp_path: Path, template: str, host: str, path: str = "/usr/bin:/bin"
+) -> subprocess.CompletedProcess[str] | None:
+    """Render a run_ script for a host and run it with a scratch HOME.
+
+    Returns None when the script renders empty, which chezmoi skips.
+    """
+    script = render(template, host)
+    if not script.strip():
+        return None
+    script_file = tmp_path / "script.sh"
+    script_file.write_text(script)
+    return subprocess.run(
+        ["bash", str(script_file)],
+        env={"HOME": str(tmp_path / "home"), "PATH": path},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+SKILLS_SCRIPT = "run_before_claude_skills_folder.sh.tmpl"
+
+
+def test_skills_folder_moves_into_agents_skills(tmp_path: Path) -> None:
+    claude = tmp_path / "home/.claude/skills"
+    agents = tmp_path / "home/.agents/skills"
+    claude.mkdir(parents=True)
+    agents.mkdir(parents=True)
+    (claude / "shared").symlink_to("/opt/skills/shared")
+    (agents / "shared").symlink_to("/opt/skills/shared")
+    (claude / "only-claude").symlink_to("/opt/skills/only-claude")
+    (claude / "local").mkdir()
+    (claude / "local/SKILL.md").write_text("local skill")
+
+    result = run_script(tmp_path, SKILLS_SCRIPT, "linux")
+    assert result is not None and result.returncode == 0, result
+    assert not claude.exists()
+    assert sorted(p.name for p in agents.iterdir()) == [
+        "local",
+        "only-claude",
+        "shared",
+    ]
+    assert (agents / "local/SKILL.md").read_text() == "local skill"
+    assert str((agents / "only-claude").readlink()) == "/opt/skills/only-claude"
+
+    again = run_script(tmp_path, SKILLS_SCRIPT, "linux")
+    assert again is not None
+    assert (again.returncode, again.stdout, again.stderr) == (0, "", "")
+
+
+def test_skills_folder_conflict_stops_without_moving(tmp_path: Path) -> None:
+    claude = tmp_path / "home/.claude/skills"
+    agents = tmp_path / "home/.agents/skills"
+    claude.mkdir(parents=True)
+    agents.mkdir(parents=True)
+    (claude / "same-name").symlink_to("/opt/a")
+    (agents / "same-name").symlink_to("/opt/b")
+
+    result = run_script(tmp_path, SKILLS_SCRIPT, "linux")
+    assert result is not None
+    assert result.returncode != 0
+    assert "Merge them by hand" in result.stderr
+    assert str((claude / "same-name").readlink()) == "/opt/a"
+
+
+def test_skills_folder_script_skips_windows(tmp_path: Path) -> None:
+    assert run_script(tmp_path, SKILLS_SCRIPT, "windows") is None
