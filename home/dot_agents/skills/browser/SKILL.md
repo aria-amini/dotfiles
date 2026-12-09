@@ -25,7 +25,7 @@ enough; static pages and simple fetches don't need a browser.
 | Machine          | Browser                                         | Signed in |
 | ---------------- | ----------------------------------------------- | --------- |
 | Windows, Mac     | The user's running Helium (`--autoConnect`)     | Yes       |
-| Devbox (Lima VM) | A headless Chromium the server starts on the VM | No        |
+| Home server      | A headless Chromium the server starts           | No        |
 
 ### Windows and Mac: the user's own browser
 
@@ -49,12 +49,12 @@ enough; static pages and simple fetches don't need a browser.
   newest Playwright Chromium, headless, with a throwaway profile. If it
   reports that no Chromium is installed, run `npx playwright install chromium`
   and ask the user to restart the session.
-- The browser runs on the VM, so URLs resolve from the VM. Dev URLs under
+- The browser runs on the home server, so URLs resolve from there. Dev URLs under
   `*.dev.ariaamini.com` work; URLs that only a client machine can reach don't.
 - Certificate errors are ignored, because Chromium does not trust the private
   CA behind `*.dev.ariaamini.com`. Don't treat a certificate warning in this
   browser as a finding about the site.
-- The browser closes after 10 idle minutes to free the VM's memory. The next
+- The browser closes after 10 idle minutes to free memory. The next
   call starts a fresh one, so cookies and page state don't survive the gap.
 - The user can't see this browser. Show results with `take_screenshot`, and
   share files with the `tailnet-publish` skill.

@@ -6,7 +6,7 @@
       "**Default / protected branches**: main; PRs squash-merge. Never rewrite or force-push main or tags",
       "**Secrets management**: OpenBao on Railway holds every app's secrets. Never read or print secret values",
       "**Cloud provider(s)**: Railway",
-      "**Network posture**: Sessions normally run on a Lima Ubuntu VM reached over Tailscale; tailnet hostnames are trusted internal domains",
+      "**Network posture**: Sessions normally run on a home server reached over Tailscale; tailnet hostnames are trusted internal domains",
       "**Sensitive data locations & audiences**: credentials and similar material, such as .env* files, ~/.claude/.credentials.json, and ~/.config/openbao; do not share them outside the repo owner and the tools that already use them",
       "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment",
       "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
