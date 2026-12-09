@@ -7,6 +7,7 @@
 .local/bin/caddy-start
 .local/bin/caddy-health
 .agents/skills/tailnet-publish
+.config/personal-secrets
 {{ else if ne $host "linux" }}
 **
 !.ssh{,/**}
