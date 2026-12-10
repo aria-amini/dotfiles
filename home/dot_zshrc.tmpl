@@ -10,9 +10,6 @@ if (( ! $+commands[infocmp] )) || [[ -z "$TERM" ]] || ! infocmp "$TERM" >/dev/nu
     export TERM=dumb
   fi
 fi
-# Global-only mise setting (kept out of .config/mise/config.toml so worktree
-# copies of that file loaded as project configs don't warn).
-export MISE_TRUSTED_CONFIG_PATHS="$HOME/.worktrees/:$HOME/.t3/worktrees/:$HOME/.t3/workspaces/"
 
 # ── Path ──────────────────────────────────────────────────────
 export PATH="$PATH:/usr/sbin:/sbin"
