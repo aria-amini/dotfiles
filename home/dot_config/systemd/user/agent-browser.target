@@ -1,0 +1,11 @@
+# The agent browser: a headful Chromium on its own virtual display, with a
+# persistent profile used only by agents. Agents drive it over the DevTools
+# port (127.0.0.1:9222); the user watches and takes over through noVNC on
+# 127.0.0.1:6080, which Tailscale Serve publishes to the tailnet on :8445.
+# Both stay on loopback: port 9222 controls every signed-in session.
+[Unit]
+Description=Agent browser (Chromium, virtual display, noVNC viewer)
+Wants=agent-browser-display.service agent-browser-chromium.service agent-browser-vnc.service agent-browser-novnc.service
+
+[Install]
+WantedBy=default.target

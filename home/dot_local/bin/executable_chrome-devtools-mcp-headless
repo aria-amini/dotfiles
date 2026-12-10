@@ -1,18 +1,34 @@
 #!/usr/bin/env bash
 # The chrome-devtools MCP server for Claude Code on the devbox (see
-# ~/.claude.json). It launches its own headless Chromium with a throwaway
-# profile, so it has none of the user's sign-ins.
+# ~/.claude.json).
 #
-# Google ships no Chrome for Linux arm64, so use the full Playwright Chromium
-# build, never chrome-headless-shell. Install it once with:
+# When the agent browser is running (a persistent, headful Chromium with its
+# own profile and sign-ins, debugging on loopback port 9222), connect to it.
+# Otherwise launch a headless Chromium with a throwaway profile, which has none
+# of the user's sign-ins.
+#
+# Google ships no Chrome for Linux arm64, so the fallback uses the full
+# Playwright Chromium build, never chrome-headless-shell. Install it once with:
 #   npx playwright install chromium
 set -euo pipefail
 export PATH="$HOME/.local/share/mise/shims:$PATH"
 
+# Keep private dev URLs away from Google: no usage statistics and no CrUX
+# lookups. Chromium reads its own certificate store, not /etc/ssl, so it
+# rejects the private CA behind *.dev.ariaamini.com; accept certificate errors.
+common=(--acceptInsecureCerts --no-usage-statistics --no-performance-crux)
+
+# AGENT_BROWSER_URL lets tests point the probe somewhere that never answers.
+agent_browser="${AGENT_BROWSER_URL:-http://127.0.0.1:9222}"
+if curl -fsS --noproxy "*" --max-time 2 "$agent_browser/json/version" >/dev/null 2>&1; then
+  exec npx -y chrome-devtools-mcp@latest --browserUrl "$agent_browser" "${common[@]}" "$@"
+fi
+
 shopt -s nullglob
 builds=("$HOME"/.cache/ms-playwright/chromium-*/chrome-linux*/chrome)
 if ((${#builds[@]} == 0)); then
-  echo "chrome-devtools-mcp-headless: no Playwright Chromium found." >&2
+  echo "chrome-devtools-mcp-headless: the agent browser isn't running on" >&2
+  echo "port 9222, and no Playwright Chromium is installed for the fallback." >&2
   echo "Install it with: npx playwright install chromium" >&2
   exit 1
 fi
@@ -20,17 +36,12 @@ fi
 chrome="$(printf '%s\n' "${builds[@]}" | sort -V | tail -n 1)"
 
 # Ubuntu blocks the user namespaces Chromium's sandbox needs, so run without it.
-# Chromium reads its own certificate store, not /etc/ssl, so it rejects the
-# private CA behind *.dev.ariaamini.com; accept certificate errors instead.
-# Close the browser after 10 idle minutes to free the VM's memory. Keep private
-# dev URLs away from Google: no usage statistics and no CrUX lookups.
+# Close the browser after 10 idle minutes to free the VM's memory.
 exec npx -y chrome-devtools-mcp@latest \
   --headless \
   --isolated \
   --executablePath "$chrome" \
   --chromeArg=--no-sandbox \
-  --acceptInsecureCerts \
   --idleTimeout 10m \
-  --no-usage-statistics \
-  --no-performance-crux \
+  "${common[@]}" \
   "$@"

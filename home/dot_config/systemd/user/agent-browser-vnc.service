@@ -1,0 +1,14 @@
+[Unit]
+Description=Agent browser VNC server (127.0.0.1:5900)
+PartOf=agent-browser.target
+Requires=agent-browser-display.service
+After=agent-browser-display.service
+
+[Service]
+# x11vnc exits if it sees the Hyprland session's Wayland variables.
+UnsetEnvironment=WAYLAND_DISPLAY XDG_SESSION_TYPE
+ExecStartPre=/bin/sh -c 'for i in $(seq 50); do [ -S /tmp/.X11-unix/X99 ] && exit 0; sleep 0.1; done; exit 1'
+# Loopback only, so no password: the noVNC viewer is the only way in, and
+# Tailscale Serve limits it to the tailnet.
+ExecStart=/usr/bin/x11vnc -display :99 -localhost -rfbport 5900 -forever -shared -nopw -quiet
+Restart=on-failure

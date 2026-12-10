@@ -45,12 +45,23 @@ server), `windows`, and `other`. Ignore rules and `TAILSCALE_IP` depend on it.
 
 ## Agent browser
 
-On Windows and the VM, chezmoi sets the `chrome-devtools` MCP server in
-`~/.claude.json` and leaves the rest of the file alone. The `browser` skill
+On Windows and the home server, chezmoi sets the `chrome-devtools` MCP server
+in `~/.claude.json` and leaves the rest of the file alone. The `browser` skill
 explains its use.
 
-- **VM:** a headless Playwright Chromium with a throwaway profile. Install it
-  once with `npx playwright install chromium`.
+- **Home server:** the `agent-browser.target` user units run a headful
+  Chromium on a virtual display (Xvfb `:99`) with its own persistent profile,
+  DevTools on `127.0.0.1:9222`, and a noVNC viewer on `127.0.0.1:6080` that
+  Tailscale Serve publishes on `:8445`. `run_onchange_after_agent_browser.sh`
+  installs a pinned noVNC and starts them. It skips the start when
+  `xorg-server-xvfb`, `chromium`, `x11vnc`, or mise's `uv` is missing, or when
+  no user session is running, and doesn't rerun on its own. Fix the cause,
+  then run `systemctl --user daemon-reload` and
+  `systemctl --user enable --now agent-browser.target`. Sign in to sites
+  through the viewer once; agents keep those sign-ins. The MCP launcher checks
+  for the agent browser once, when a session starts; if it is down then, the
+  session uses a headless Playwright Chromium with a throwaway profile
+  (`npx playwright install chromium`) until you start a new one.
 - **Windows:** attaches to your running Helium browser and its sign-ins. Update
   Helium to 144 or later, turn on remote debugging at
   `chrome://inspect/#remote-debugging`, and start a new Claude Code session.

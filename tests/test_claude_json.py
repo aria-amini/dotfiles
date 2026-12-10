@@ -141,7 +141,13 @@ def run_launcher(home: Path) -> subprocess.CompletedProcess[str]:
     npx.chmod(0o755)
     return subprocess.run(
         ["bash", str(LAUNCHER)],
-        env={**os.environ, "HOME": str(home), "PATH": "/usr/bin:/bin"},
+        env={
+            **os.environ,
+            "HOME": str(home),
+            "PATH": "/usr/bin:/bin",
+            # Port 1 never answers, so a running agent browser is ignored.
+            "AGENT_BROWSER_URL": "http://127.0.0.1:1",
+        },
         text=True,
         capture_output=True,
         check=False,
