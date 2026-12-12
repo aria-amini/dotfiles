@@ -35,8 +35,9 @@ Pass options after the command, for example `--profile core --yes`. Run
 - `--with docker,tailscale,pitchfork,t3,hermes` (Linux full) adds optional
   steps. `hermes`, for the home server only, blocks the Hermes agent
   containers from the LAN and the tailnet, turns on expiry for
-  `hermes-grant` site grants. It needs `ufw` and `ufw-docker`, and the menu
-  never selects it by default.
+  `hermes-grant` site grants, and deletes medical, payment, and email chats
+  with the assistant after 30 days. It needs `ufw` and `ufw-docker`, and the
+  menu never selects it by default.
 - `--skip-managed-tools` (Linux) skips the mise tools and `gh stack`.
 
 If the `gh stack` install fails, apply stops. Fix the cause and rerun setup or

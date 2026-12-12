@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Delete the Hermes assistant's sensitive chats once they are older than a set
+# age, keeping everything else. A chat counts as sensitive if it loaded one of
+# the skills below, touched their records, or used the Link payment tool or
+# the mail gateway.
+# Subagent and parent chats of a sensitive chat go with it.
+#
+#   hermes-chat-prune            # sensitive chats older than 30 days
+#   hermes-chat-prune 7          # older than 7 days
+#   hermes-chat-prune 30 --dry-run
+#
+# Hermes won't rewrite its database while the agent runs, so this stops the
+# agent, deletes in a throwaway container with no network, and starts it again.
+set -euo pipefail
+
+sensitive_skills=(health pay email)
+sensitive_records=(health)
+sensitive_tools=(link-cli mail:8025)
+
+days="${1:-30}"
+dry_run="${2:-}"
+[[ "$days" =~ ^[0-9]+$ ]] || {
+  printf 'usage: hermes-chat-prune [days] [--dry-run]\n' >&2
+  exit 1
+}
+data="${HERMES_ASSISTANT_DATA:-$HOME/.hermes-agents/assistant/data}"
+container="${HERMES_ASSISTANT_CONTAINER:-hermes-assistant}"
+db="$data/state.db"
+
+# Markers a sensitive chat leaves in its messages: the skill's folder in a
+# skill_view result or slash command, the skill's name in a skill_view call,
+# a records path, or a tool name.
+markers=()
+for s in "${sensitive_skills[@]}"; do
+  markers+=("/opt/data/skills/$s/" "/opt/data/skills/$s]" "/opt/data/skills/$s\""
+    "/opt/data/skills/$s\\\"" "\\\"name\\\":\\\"$s\\\"")
+done
+for r in "${sensitive_records[@]}"; do markers+=("/opt/data/records/$r"); done
+markers+=("${sensitive_tools[@]}")
+
+match=""
+for m in "${markers[@]}"; do
+  m="${m//\'/\'\'}"
+  match+="${match:+ OR }instr(coalesce(content, ''), '$m') OR instr(coalesce(tool_calls, ''), '$m')"
+done
+
+query="
+WITH RECURSIVE
+  hit(id) AS (SELECT DISTINCT session_id FROM messages WHERE $match),
+  down(id) AS (
+    SELECT id FROM hit
+    UNION SELECT s.id FROM sessions s JOIN down d ON s.parent_session_id = d.id),
+  up(id) AS (
+    SELECT id FROM hit
+    UNION SELECT s.parent_session_id FROM sessions s JOIN up u ON s.id = u.id
+    WHERE s.parent_session_id IS NOT NULL),
+  grp(id) AS (SELECT id FROM down UNION SELECT id FROM up)
+SELECT g.id FROM grp g JOIN sessions s ON s.id = g.id
+WHERE coalesce((SELECT max(timestamp) FROM messages m WHERE m.session_id = g.id),
+               s.started_at) < strftime('%s', 'now') - $days * 86400;"
+
+# A plain assignment, not a process substitution, so a failed query (sqlite3
+# missing, database locked, schema changed) stops the script instead of
+# quietly deleting nothing.
+out="$(sqlite3 -readonly "$db" "$query")"
+ids=()
+[[ -n "$out" ]] && mapfile -t ids <<< "$out"
+
+if [[ "$dry_run" == --dry-run ]]; then
+  printf 'Would delete %d sensitive chats older than %s days\n' "${#ids[@]}" "$days"
+  exit 0
+fi
+if ((${#ids[@]} == 0)); then
+  logger -t hermes-chat-prune -- "No sensitive chats older than $days days" 2> /dev/null || true
+  exit 0
+fi
+
+# Restart the agent afterwards only if it was running: if Aria stopped it,
+# it stays stopped.
+image="$(docker inspect -f '{{.Config.Image}}' "$container")"
+if [[ "$(docker inspect -f '{{.State.Running}}' "$container")" == true ]]; then
+  docker stop "$container" > /dev/null
+  trap 'docker start "$container" > /dev/null' EXIT
+fi
+
+# Optimize after deleting: it rewrites the database so deleted chats don't
+# linger in free pages.
+# The same read-only mounts as the agent, so nothing the agent wrote can
+# change what this run loads.
+ro=()
+for p in skills memories .local hooks plugins config.yaml .env SOUL.md; do
+  [[ -e "$data/$p" ]] && ro+=(-v "$data/$p:/opt/data/$p:ro")
+done
+docker run --rm --init --network none -u 1000:1000 -e HERMES_HOME=/opt/data \
+  -v "$data:/opt/data" "${ro[@]}" --entrypoint sh "$image" -c '
+    for id; do hermes sessions delete --yes "$id" > /dev/null || exit 1; done
+    hermes sessions optimize > /dev/null' sh "${ids[@]}"
+
+msg="Deleted ${#ids[@]} sensitive chats older than $days days"
+logger -t hermes-chat-prune -- "$msg" 2> /dev/null || true
+printf '%s\n' "$msg"

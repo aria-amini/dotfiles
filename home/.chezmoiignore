@@ -32,8 +32,10 @@
 .local/bin/chrome-devtools-mcp-headless
 .config/systemd/user/agent-browser*
 .local/bin/hermes-grant
+.local/bin/hermes-chat-prune
 .local/bin/hermes-mail-login
 .config/systemd/user/hermes-grant-prune.*
+.config/systemd/user/hermes-chat-prune.*
 .hermes-agents
 {{ end }}
 {{ if not $age }}

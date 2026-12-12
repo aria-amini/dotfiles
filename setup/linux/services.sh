@@ -301,6 +301,8 @@ phase_hermes() {
   if host_has_systemd; then
     run_task 'Enabling expiry of Hermes site grants' systemctl --user enable --now hermes-grant-prune.timer \
       || warn 'Run after chezmoi apply: systemctl --user enable --now hermes-grant-prune.timer'
+    run_task 'Enabling deletion of old Hermes chats' systemctl --user enable --now hermes-chat-prune.timer \
+      || warn 'Run after chezmoi apply: systemctl --user enable --now hermes-chat-prune.timer'
   fi
   NOTES+=($'Start a Hermes agent:\n  docker compose -f ~/.hermes-agents/<agent>/compose.yaml up -d')
 }
