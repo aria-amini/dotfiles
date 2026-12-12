@@ -141,7 +141,7 @@ grep -q 'chezmoi --source' "$LOG_FILE"
     [
         ("", ["System", "Dotfiles", "Developer Tools", "Summary"]),
         (
-            "docker,tailscale,pitchfork,t3",
+            "docker,tailscale,pitchfork,t3,hermes",
             [
                 "System",
                 "Dotfiles",
@@ -578,6 +578,7 @@ else
   [[ "$selected" != *'Developer tools'* ]]
 fi
 [[ "$selected" != *'Workspaces'* ]]
+[[ "$selected" != *'Hermes'* ]]
 [[ "$SKIP_MANAGED_TOOLS" == {skip} ]]
 """
     command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
@@ -603,6 +604,8 @@ def test_host_detects_systemd(linux: Shell, tmp_path: Path) -> None:
         ("t3", "t3", True),
         ("tailscale", "t3", False),
         ("mise_tools", "t3", True),
+        ("hermes", "", False),
+        ("hermes", "t3,hermes", True),
     ],
 )
 def test_default_selection_follows_the_request(
@@ -1128,3 +1131,32 @@ cat "$HOME/manager-shell" 2> /dev/null || true
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout == expected
+
+
+def test_hermes_blocks_private_networks_for_agent_containers(linux: Shell) -> None:
+    result = linux("""
+sudo() { "$@"; }
+ufw() { [[ $1 == status ]] && echo 'Status: active'; :; }
+ufw-docker() { :; }
+run_task() { shift; printf '%s\\n' "$*"; }
+phase_hermes
+""")
+    assert result.returncode == 0, result.stdout + result.stderr
+    rules = [line for line in result.stdout.splitlines() if "ufw route deny" in line]
+    assert len(rules) == 5
+    assert all("from 172.30.8.0/21" in rule for rule in rules)
+    assert any("to 100.64.0.0/10" in rule for rule in rules)
+    assert "ufw insert 1 deny in from 172.30.8.0/21" in result.stdout
+
+
+def test_hermes_refuses_to_run_with_ufw_off(linux: Shell) -> None:
+    result = linux("""
+sudo() { "$@"; }
+ufw() { [[ $1 == status ]] && echo 'Status: inactive'; :; }
+ufw-docker() { :; }
+run_task() { shift; printf '%s\\n' "$*"; }
+phase_hermes
+""")
+    assert result.returncode != 0
+    assert "UFW is off" in result.stdout + result.stderr
+    assert "ufw route deny" not in result.stdout

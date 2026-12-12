@@ -1,0 +1,25 @@
+# Sites the Hermes assistant may reach. A leading dot includes subdomains.
+# Add a site for good here; use `hermes-grant` for a temporary one.
+
+# Cloudflare's bot check, which many sites show before their pages load.
+.challenges.cloudflare.com
+
+# Model provider: Hermes's ChatGPT login. Exact names, not wildcards, so the
+# agent can't reach OpenAI's public API with someone else's key.
+chatgpt.com
+auth.openai.com
+
+# Amazon and Whole Foods
+.amazon.com
+.media-amazon.com
+.ssl-images-amazon.com
+.images-amazon.com
+.wholefoodsmarket.com
+
+# Stripe Link CLI (purchase approvals). Not app.link.com, where approvals are
+# tapped, so the agent's browser can't reach the approve page.
+api.link.com
+login.link.com
+
+# Aria's own recipe and grocery-list app, for grocery runs.
+cocochef.ariaamini.com

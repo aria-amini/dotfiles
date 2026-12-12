@@ -32,7 +32,11 @@ Pass options after the command, for example `--profile core --yes`. Run
 - `--profile core` (Linux) installs base packages, Nix, the dotfiles, and the
   login shell. `full`, the default, also installs the mise tools and the
   `gh stack` extension.
-- `--with docker,tailscale,pitchfork,t3` (Linux full) adds optional steps.
+- `--with docker,tailscale,pitchfork,t3,hermes` (Linux full) adds optional
+  steps. `hermes`, for the home server only, blocks the Hermes agent
+  containers from the LAN and the tailnet, turns on expiry for
+  `hermes-grant` site grants. It needs `ufw` and `ufw-docker`, and the menu
+  never selects it by default.
 - `--skip-managed-tools` (Linux) skips the mise tools and `gh stack`.
 
 If the `gh stack` install fails, apply stops. Fix the cause and rerun setup or

@@ -31,6 +31,10 @@
 {{ if ne $host "linux" }}
 .local/bin/chrome-devtools-mcp-headless
 .config/systemd/user/agent-browser*
+.local/bin/hermes-grant
+.local/bin/hermes-mail-login
+.config/systemd/user/hermes-grant-prune.*
+.hermes-agents
 {{ end }}
 {{ if not $age }}
 .config/personal-secrets

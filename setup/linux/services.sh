@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Optional step catalog. Add a step here and define its label, probes, and phase below.
-SETUP_STEPS=(docker tailscale pitchfork t3)
+SETUP_STEPS=(docker tailscale pitchfork t3 hermes)
 T3_VERSION=0.1.7
 
 setup_step_valid() {
@@ -37,11 +37,29 @@ docker_ready() {
   ! host_has_systemd || systemctl is-enabled --quiet docker
 }
 
-# An explicit --with request replaces the defaults for services.
+# An explicit --with request replaces the defaults for services. The Hermes
+# firewall is only for the home server, so it is never selected by default.
 setup_step_default_selected() {
   local step="$1" requested="${2:-}"
-  [[ $step != mise_tools && -n $requested ]] || return 0
+  [[ $step != mise_tools ]] || return 0
+  [[ -n $requested || $step == hermes ]] || return 0
   [[ ,$requested, == *,"$step",* ]]
+}
+
+# Hermes agent containers use subnets inside this range (see
+# ~/.hermes-agents/*/compose.yaml). Its route rules keep them off the LAN,
+# the tailnet, and cloud metadata while leaving the internet open, and an
+# input rule keeps them off this host's own services.
+HERMES_AGENT_SUBNET=172.30.8.0/21
+HERMES_BLOCKED_NETWORKS=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16)
+HERMES_RULE_COMMENT='hermes agents: no LAN or tailnet'
+
+# Reading UFW rules needs root, so this reports ready only when sudo is cached.
+hermes_ready() {
+  local rules
+  rules="$(sudo -n ufw status 2> /dev/null)" || return 1
+  grep -q '^Status: active' <<< "$rules" || return 1
+  [[ $(grep -c "$HERMES_RULE_COMMENT" <<< "$rules") -gt ${#HERMES_BLOCKED_NETWORKS[@]} ]]
 }
 
 tailscale_installed() {
@@ -68,6 +86,7 @@ setup_step_label() {
   tailscale) printf 'Tailscale' ;;
   pitchfork) printf 'Pitchfork' ;;
   t3) printf 'T3 Code' ;;
+  hermes) printf 'Hermes agent firewall' ;;
   esac
 }
 
@@ -77,6 +96,7 @@ setup_step_installed() {
   tailscale) tailscale_ready ;;
   pitchfork) [[ -n "$(setup_step_version pitchfork)" ]] ;;
   t3) t3_service_installed ;;
+  hermes) hermes_ready ;;
   *) return 1 ;;
   esac
 }
@@ -258,4 +278,29 @@ phase_t3() {
     NOTES+=($'Pair a device:\n  t3 pair --tailscale --tailscale-serve-port 8443\n  then scan the QR code')
   fi
   setup_t3_browser
+}
+
+# UFW only filters container traffic once ufw-docker routes Docker's forward
+# chain through it, which Omarchy sets up.
+phase_hermes() {
+  if ! command -v ufw > /dev/null 2>&1 || ! command -v ufw-docker > /dev/null 2>&1; then
+    die 'The Hermes agent firewall needs ufw and ufw-docker'
+  fi
+  # Rules added to an inactive UFW block nothing.
+  sudo ufw status | grep -q '^Status: active' \
+    || die 'UFW is off, so the Hermes agent firewall would do nothing. Turn it on with: sudo ufw enable'
+  detail "Blocking Hermes agent containers ($HERMES_AGENT_SUBNET) from private networks"
+  local dst
+  for dst in "${HERMES_BLOCKED_NETWORKS[@]}"; do
+    run_task "Blocking Hermes agents from $dst" --sudo \
+      ufw route deny from "$HERMES_AGENT_SUBNET" to "$dst" comment "$HERMES_RULE_COMMENT"
+  done
+  # First, so it beats any allow rule (such as SSH from anywhere).
+  run_task 'Blocking Hermes agents from this host' --sudo \
+    ufw insert 1 deny in from "$HERMES_AGENT_SUBNET" comment "$HERMES_RULE_COMMENT"
+  if host_has_systemd; then
+    run_task 'Enabling expiry of Hermes site grants' systemctl --user enable --now hermes-grant-prune.timer \
+      || warn 'Run after chezmoi apply: systemctl --user enable --now hermes-grant-prune.timer'
+  fi
+  NOTES+=($'Start a Hermes agent:\n  docker compose -f ~/.hermes-agents/<agent>/compose.yaml up -d')
 }

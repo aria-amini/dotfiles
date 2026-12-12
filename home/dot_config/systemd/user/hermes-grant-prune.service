@@ -1,0 +1,6 @@
+[Unit]
+Description=Drop expired Hermes assistant site grants
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/hermes-grant prune

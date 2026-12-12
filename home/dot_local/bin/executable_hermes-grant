@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Let the Hermes assistant reach a site for a limited time through its egress
+# proxy. Only you run this; the agent has no way to change its allowlist.
+#
+#   hermes-grant add example.com 1h   # also covers subdomains; max 7d
+#   hermes-grant revoke example.com
+#   hermes-grant list
+#   hermes-grant prune                # drop expired grants (run by a timer)
+#
+# Every change is logged to the journal under the hermes-grant tag.
+set -euo pipefail
+
+state="${HERMES_GRANT_DIR:-$HOME/.hermes-agents/assistant/grants}"
+db="$state/grants.tsv" # site <TAB> expiry (epoch seconds)
+out="$state/grants.txt" # what Squid reads
+proxy="${HERMES_GRANT_PROXY:-hermes-assistant-proxy}"
+max_seconds=$((7 * 24 * 3600))
+
+die() {
+  printf 'hermes-grant: %s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  sed -n '2,10s/^# \{0,1\}//p' "$0"
+  exit "${1:-0}"
+}
+
+audit() {
+  logger -t hermes-grant -- "$*" 2> /dev/null || true
+}
+
+# Accept a bare domain or a pasted URL; keep only the lowercase host.
+normalize() {
+  local site="${1,,}"
+  site="${site#*://}"
+  site="${site%%/*}"
+  site="${site%%:*}"
+  site="${site#.}"
+  site="${site#www.}"
+  [[ $site =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] \
+    || die "not a site name: $1"
+  printf '%s' "$site"
+}
+
+seconds() {
+  [[ $1 =~ ^([0-9]+)([mhd])$ ]] || die "duration must look like 30m, 2h or 1d: $1"
+  local n=$((10#${BASH_REMATCH[1]})) unit="${BASH_REMATCH[2]}"
+  case "$unit" in
+  m) printf '%d' $((n * 60)) ;;
+  h) printf '%d' $((n * 3600)) ;;
+  d) printf '%d' $((n * 86400)) ;;
+  esac
+}
+
+# Rewrite the live grants and tell Squid.
+apply() {
+  local now
+  now="$(date +%s)"
+  awk -F'\t' -v now="$now" '$2 > now' "$db" > "$db.tmp"
+  mv "$db.tmp" "$db"
+  awk -F'\t' '{ print "." $1 }' "$db" | sort -u > "$out.tmp"
+  if cmp -s "$out.tmp" "$out"; then
+    rm -f "$out.tmp"
+    return
+  fi
+  mv "$out.tmp" "$out"
+  if docker inspect -f '{{.State.Running}}' "$proxy" 2> /dev/null | grep -qx true; then
+    docker exec "$proxy" squid -f /etc/squid/hermes/squid.conf -k reconfigure > /dev/null 2>&1 || die "Squid did not reload; check: docker logs $proxy"
+  fi
+}
+
+mkdir -p "$state"
+# One run at a time, so the prune timer can't overwrite a revoke made at the
+# same moment (both rewrite the grants file).
+exec 9> "$state/.lock"
+flock 9
+touch "$db" "$out"
+chmod 755 "$state"
+chmod 644 "$db" "$out"
+
+case "${1:-}" in
+add)
+  [[ $# -eq 3 ]] || usage 1
+  site="$(normalize "$2")"
+  secs="$(seconds "$3")"
+  ((secs > 0 && secs <= max_seconds)) || die 'duration must be between 1m and 7d'
+  expiry=$(($(date +%s) + secs))
+  awk -F'\t' -v s="$site" '$1 != s' "$db" > "$db.tmp"
+  printf '%s\t%s\n' "$site" "$expiry" >> "$db.tmp"
+  mv "$db.tmp" "$db"
+  apply
+  audit "add $site until $(date -d "@$expiry" '+%F %T %Z')"
+  printf 'Granted %s (and subdomains) until %s\n' "$site" "$(date -d "@$expiry" '+%a %-I:%M %p %Z')"
+  ;;
+revoke)
+  [[ $# -eq 2 ]] || usage 1
+  site="$(normalize "$2")"
+  awk -F'\t' -v s="$site" '$1 != s' "$db" > "$db.tmp"
+  mv "$db.tmp" "$db"
+  apply
+  audit "revoke $site"
+  printf 'Revoked %s\n' "$site"
+  ;;
+list)
+  now="$(date +%s)"
+  found=false
+  while IFS=$'\t' read -r site expiry; do
+    ((expiry > now)) || continue
+    found=true
+    printf '%-40s until %s\n' "$site" "$(date -d "@$expiry" '+%a %-I:%M %p %Z')"
+  done < "$db"
+  [[ $found == true ]] || echo 'No active grants.'
+  ;;
+prune)
+  before="$(wc -l < "$db")"
+  apply
+  after="$(wc -l < "$db")"
+  ((before == after)) || audit "pruned $((before - after)) expired grant(s)"
+  ;;
+-h | --help | help) usage 0 ;;
+*) usage 1 ;;
+esac
