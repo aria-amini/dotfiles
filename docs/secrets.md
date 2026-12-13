@@ -78,6 +78,10 @@ It applies only where the age key is set up, including Windows. Edit it with:
 chezmoi edit --apply ~/.agents/skills/about-me/SKILL.md
 ```
 
+Every skill under `~/.agents/skills` deploys read-only (`readonly_`), so an
+agent that tries to edit a deployed copy fails instead of losing its change on
+the next apply. Change the source and apply it.
+
 ## Security
 
 The repo holds only ciphertext. The applied files and the age key are plaintext
