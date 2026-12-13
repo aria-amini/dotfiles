@@ -1,0 +1,198 @@
+# Hermes "assistant" agent: groceries, appointments, email, and one-off sites.
+# It runs in its own container so the code its browser tool runs can't read
+# the host.
+#
+# The agent sits on internal networks with no route out. Its only way to the
+# internet is the Squid proxy, which allows the sites in proxy/allowlist.txt
+# plus temporary grants from `hermes-grant`. The webapp reaches the host through
+# a one-way TCP forward. The setup's `hermes` step also blocks these subnets
+# from the LAN, the tailnet, and the host's own services; keep every agent
+# subnet inside 172.30.8.0/21.
+#
+# Purchases go through Stripe's Link CLI, which asks Aria to approve each one
+# in the Link app and returns a one-time card. It lives in data/.local, which
+# the agent can run but not change. Install or upgrade it from the host with:
+#   docker run --rm -u 1000:1000 -e npm_config_cache=/tmp/npm \
+#     -v ~/.hermes-agents/assistant/data:/d node:24-slim \
+#     npm i -g --prefix /d/.local @stripe/link-cli@<version>
+#
+# Hermes's own files below (config.yaml, .env, SOUL.md) must exist before the
+# first start: run the image once without this file's read-only mounts to
+# create them.
+x-logging: &logging
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
+# No Linux capabilities and no privilege gain (setuid).
+x-hardened: &hardened
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+# A read-only file mount that fails instead of creating a folder when the file
+# is missing.
+x-ro-file: &ro-file
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  hermes:
+    image: nousresearch/hermes-agent:v1.0.0@sha256:0e964bd756f03328d591d12e5457259fdc494f014defc800dfe36798f9d392a8
+    container_name: hermes-assistant
+    restart: unless-stopped
+    command: gateway run
+    volumes:
+      - ./data:/opt/data
+      # Read-only over the data mount, so a hijacked chat can't change what
+      # later chats run: no new or altered skills, no re-enabled bundled
+      # skills, no swapped Link CLI, no loosened settings or approvals, no
+      # planted hooks or plugins, no planted memories (config.yaml also turns
+      # the memory tool off). Change these on the host, then restart the
+      # container; the app's settings screens can't save.
+      - ./data/skills:/opt/data/skills:ro
+      - ./data/memories:/opt/data/memories:ro
+      - ./data/.local:/opt/data/.local:ro
+      - ./data/hooks:/opt/data/hooks:ro
+      - ./data/plugins:/opt/data/plugins:ro
+      - {<<: *ro-file, source: ./data/.no-bundled-skills, target: /opt/data/.no-bundled-skills}
+      - {<<: *ro-file, source: ./data/config.yaml, target: /opt/data/config.yaml}
+      - {<<: *ro-file, source: ./data/.env, target: /opt/data/.env}
+      - {<<: *ro-file, source: ./data/SOUL.md, target: /opt/data/SOUL.md}
+    environment:
+      - HERMES_UID=1000
+      - HERMES_GID=1000
+      - HTTPS_PROXY=http://proxy:3128
+      - HTTP_PROXY=http://proxy:3128
+      - https_proxy=http://proxy:3128
+      - http_proxy=http://proxy:3128
+      - NO_PROXY=localhost,127.0.0.1,::1,172.30.10.20,mail
+      - no_proxy=localhost,127.0.0.1,::1,172.30.10.20,mail
+      # Drive the visible browser below instead of a hidden built-in one.
+      # Chromium only answers CDP for an IP or localhost Host header, so use
+      # the browser's fixed address, not its name.
+      - BROWSER_CDP_URL=http://172.30.10.20:9223
+      - LINK_AUTH_FILE=/opt/data/link-cli/auth.json
+    networks: [hermes, mail]
+    <<: *hardened
+    # s6 starts as root and drops to uid 1000, so keep only what that needs.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID, KILL]
+    shm_size: 1g
+    mem_limit: 4g
+    cpus: 2
+    logging: *logging
+
+  # Visible Chromium on a virtual screen. Aria watches and clicks through it
+  # at the viewer below for CAPTCHAs, sign-ins, and 2FA. Its traffic goes
+  # through the proxy, and it sees none of the host's files.
+  browser:
+    build: ./browser
+    image: hermes-assistant-browser
+    container_name: hermes-assistant-browser
+    hostname: hermes-browser
+    restart: unless-stopped
+    volumes:
+      - ./browser-profile:/data/profile
+    networks:
+      hermes:
+        ipv4_address: 172.30.10.20
+    <<: *hardened
+    shm_size: 1g
+    mem_limit: 3g
+    cpus: 2
+    logging: *logging
+
+  # Read-only Gmail gateway. It holds the Gmail token, withholds security mail
+  # (codes, sign-in links, password resets), and serves search and read to the
+  # agent alone, on a network the browser isn't on. It reaches Google only
+  # through the proxy, which lets this address reach the Gmail API and nothing
+  # else. Connect it with `hermes-mail-login`; it logs every request.
+  mail:
+    build: ./mail
+    image: hermes-assistant-mail
+    container_name: hermes-assistant-mail
+    restart: unless-stopped
+    volumes:
+      - ./mail-secrets:/secrets:ro
+    environment:
+      - HTTPS_PROXY=http://proxy:3128
+    networks:
+      mail:
+        ipv4_address: 172.30.11.10
+    <<: *hardened
+    read_only: true
+    mem_limit: 1536m
+    logging: *logging
+
+  proxy:
+    build: ./proxy
+    image: hermes-assistant-proxy
+    container_name: hermes-assistant-proxy
+    restart: unless-stopped
+    # Folder mounts, not file mounts: chezmoi replaces files, and a file mount
+    # would keep serving the old copy. Reload after edits with `hermes-grant`
+    # or `docker exec hermes-assistant-proxy squid -f /etc/squid/hermes/squid.conf -k reconfigure`.
+    volumes:
+      - ./proxy:/etc/squid/hermes:ro
+      - ./grants:/etc/squid/grants:ro
+    networks: [hermes, mail, egress]
+    <<: *hardened
+    # Squid starts as root and drops to its proxy user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID, KILL]
+    mem_limit: 256m
+    logging: *logging
+
+  # Webapp on host loopback only; Tailscale Serve publishes it on :8448.
+  # Published ports need a non-internal network, so this forward bridges it.
+  ingress:
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    container_name: hermes-assistant-ingress
+    restart: unless-stopped
+    command: TCP-LISTEN:9120,fork,reuseaddr TCP:hermes:9120
+    ports:
+      - "127.0.0.1:9121:9120"
+    networks: [hermes, egress]
+    <<: *hardened
+    read_only: true
+    mem_limit: 64m
+    logging: *logging
+
+  # Browser viewer on host loopback only; Tailscale Serve publishes it on :8449.
+  viewer:
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    container_name: hermes-assistant-viewer
+    restart: unless-stopped
+    command: TCP-LISTEN:6080,fork,reuseaddr TCP:browser:6080
+    ports:
+      - "127.0.0.1:9123:6080"
+    networks: [hermes, egress]
+    <<: *hardened
+    read_only: true
+    mem_limit: 64m
+    logging: *logging
+
+networks:
+  hermes:
+    name: hermes-assistant
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+          # Docker hands out addresses from the top half only, so no other
+          # container can take the fixed 172.30.10.20 (browser) address.
+          ip_range: 172.30.10.128/25
+  mail:
+    name: hermes-assistant-mail
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.11.0/24
+          # Docker hands out addresses from the top half only, so no other
+          # container can take the fixed 172.30.11.10 (mail) address.
+          ip_range: 172.30.11.128/25
+  egress:
+    name: hermes-assistant-egress
+    ipam:
+      config:
+        - subnet: 172.30.9.0/24

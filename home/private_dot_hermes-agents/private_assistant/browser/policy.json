@@ -1,0 +1,15 @@
+{
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "MetricsReportingEnabled": false,
+  "URLBlocklist": [
+    "file://*"
+  ],
+  "ExtensionInstallBlocklist": [
+    "*"
+  ],
+  "RestoreOnStartup": 5
+}

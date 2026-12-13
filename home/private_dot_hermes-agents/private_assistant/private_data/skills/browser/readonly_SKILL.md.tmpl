@@ -1,0 +1,77 @@
+---
+name: browser
+description:
+  "Load before any browser_exec work: keeps the work visible to Aria in the
+  live browser viewer, in a front tab he can see, and hands CAPTCHAs and checks
+  to him correctly."
+---
+
+# Browser
+
+`browser_exec` drives a visible Chromium that Aria can watch and click at the
+live viewer:
+
+```text
+https://{{ .vm.hostname }}:8449/
+```
+
+The viewer shows only Chromium's **front tab**. Helpers attach to a tab
+without bringing it forward unless told to, so keep the tab you work in at the
+front.
+
+## Every browser task
+
+1. **Show the viewer first.** Before the first browser action, open the viewer
+   URL above in the Hermes desktop preview (`desktop_preview`, label "Live
+   browser"). Never open the target site itself in the preview: it is a
+   separate browser with no sign-ins.
+2. **Use your own session.** Other chats share this browser. Pick a short
+   name for this chat, such as `groc-r7k2` (a task word and 4 random
+   characters), and pass it as `session` on every `browser_exec` call. The
+   session gets its own tab, so chats never touch each other's tabs. Never
+   close or navigate a tab your session didn't open.
+3. **Work in the front tab.** Aria sees only the front tab. After your
+   session's first call, run `activate_tab(current_tab())`. Go to pages with
+   `goto_url(url)`. Extra tabs are fine when the task needs them, but
+   `new_tab()` opens them in the background: bring each one forward with
+   `switch_tab(tab, activate=True)` as you move to it. The tab you control has
+   🐴 in its title.
+4. **End your session.** When the task is done, close any extra tabs you
+   opened, then end the session in one last call. This closes your tab and
+   the session's hidden blank tab:
+
+   ```python
+   import os
+   close_tab()
+   restart_daemon(os.environ["BU_NAME"])  # despite the name, it only stops
+   ```
+
+   Leave the session open while you are waiting on Aria (a CAPTCHA, a yes or
+   no), so he sees the page you're asking about.
+5. **Check, don't assume.** After changing anything (a cart, a form), reload
+   the page and read back what it now shows before reporting it.
+
+## CAPTCHAs and checks
+
+On a CAPTCHA, "I am human" page, or Cloudflare check:
+
+1. Make the tab that shows the check the front tab, and confirm with
+   `current_tab()` and a screenshot that it shows the check.
+2. Tell Aria: "Please clear the check in the live browser," with the viewer
+   link, and wait for him to say it's done.
+3. Reload and confirm the check is gone before continuing.
+
+Never try to solve a CAPTCHA yourself.
+
+## Blocked sites
+
+You can reach only approved sites. A blocked site fails with a connection or
+TLS error (such as `ERR_TUNNEL_CONNECTION_FAILED` or
+`ERR_CONNECTION_CLOSED`), not a page. Don't retry or look for a way around
+it: tell Aria the exact host and why you need it, for example
+`hermes-grant add mychart.example.org 2h`, and wait.
+
+## Stopping
+
+When Aria says stop or wait, stop changing things at once. Reading the page is
+fine; don't finish a half-done step.

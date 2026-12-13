@@ -1,0 +1,7 @@
+[Unit]
+Description=Delete sensitive Hermes assistant chats older than 30 days
+
+[Service]
+Type=oneshot
+# Runs from the host, so the agent can't stop or reschedule it.
+ExecStart=%h/.local/bin/hermes-chat-prune 30
