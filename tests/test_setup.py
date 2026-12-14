@@ -95,45 +95,24 @@ grep -q 'chezmoi --source' "$LOG_FILE"
         assert "in a terminal to review" in result.stdout
 
 
-@pytest.mark.parametrize(
-    ("steps", "sections"),
-    [
-        ("", ["System", "Dotfiles", "Developer Tools", "Summary"]),
-        (
-            "docker,tailscale,pitchfork,t3",
-            [
-                "System",
-                "Dotfiles",
-                "Developer Tools",
-                "Services",
-                "Summary",
-            ],
-        ),
-        (
-            "t3",
-            [
-                "System",
-                "Dotfiles",
-                "Developer Tools",
-                "Services",
-                "Summary",
-            ],
-        ),
-    ],
-)
-def test_optional_sections(linux: Shell, steps: str, sections: list[str]) -> None:
+@pytest.mark.parametrize("steps", ["", "t3", "docker,tailscale,pitchfork,t3"])
+def test_optional_sections(linux: Shell, steps: str) -> None:
     result = linux(f"""
 PROFILE=full
 OPTIONAL_STEPS='{steps}'
 validate_optional_steps
 configure_sections
-for entry in "${{SECTIONS[@]}}"; do
-  printf '%s\n' "${{entry%%|*}}"
-done
-[[ "${{SECTIONS[0]}}" == 'System|packages git mise nix' ]]
+printf '%s\\n' "${{SECTIONS[@]}}"
 """)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == sections
+    expected = [
+        "System|packages git mise nix",
+        "Dotfiles|dotfiles",
+        "Developer Tools|mise_tools",
+    ]
+    if steps:
+        expected.append("Services|" + steps.replace(",", " "))
+    assert result.stdout.splitlines() == [*expected, "Summary|shell github_notice"]
 
 
 @pytest.mark.parametrize("steps", ["invalid", "docker,invalid"])

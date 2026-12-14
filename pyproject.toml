@@ -15,8 +15,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
-markers = ["e2e: real machine setup in Docker; enable with --e2e"]
+addopts = ["-ra", "--strict-markers", "-m", "not e2e"]
+markers = ["e2e: real machine setup in Docker (run with -m e2e)"]
 timeout = 30
 
 [tool.ruff]
