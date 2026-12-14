@@ -194,13 +194,12 @@ def test_bootstrap_runs_setup_from_repository_root(
     binary = tmp_path / ".local" / "bin" / "chezmoi"
     binary.parent.mkdir(parents=True)
     binary.write_text("""#!/usr/bin/env bash
-if [[ "$1" == --source ]]; then
-  [[ "$2" == "$FAKE_REPO" ]] || exit 96
+if [[ "$EXPECT_SOURCE" == yes ]]; then
+  [[ "$1" == --source && "$2" == "$FAKE_REPO" ]] || exit 96
   shift 2
 fi
 case "$1" in
 init) [[ "${*:2}" == "$EXPECTED_INIT" ]] ;;
-source-path) printf '%s/home\\n' "$FAKE_REPO" ;;
 execute-template)
   [[ "$2" == '{{ .chezmoi.workingTree }}' ]] || exit 98
   printf '%s\\n' "$FAKE_REPO"
@@ -216,6 +215,7 @@ esac
         expected_init = f"--use-builtin-git=true --branch {branch} aria-amini"
     script = (
         f"export FAKE_REPO={shlex.quote(str(repo))}\n"
+        f"export EXPECT_SOURCE={'yes' if branch else 'no'}\n"
         f"export EXPECTED_INIT={shlex.quote(expected_init)}\n"
         f'bash "$DOTFILES_DIR/scripts/bootstrap.sh" --yes --skip-managed-tools{flags}'
     )
