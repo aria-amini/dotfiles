@@ -3,7 +3,7 @@ set -euo pipefail
 
 export DOTFILES_DIR="$HOME/.local/share/chezmoi"
 mkdir -p "$DOTFILES_DIR"
-cp -R /source/home /source/setup /source/.chezmoiroot "$DOTFILES_DIR/"
+cp -R /source/. "$DOTFILES_DIR/"
 
 if ! command -v chezmoi > /dev/null 2>&1; then
   installer="$(mktemp)"
@@ -15,11 +15,11 @@ if ! command -v chezmoi > /dev/null 2>&1; then
 fi
 
 status=0
-bash "$DOTFILES_DIR/setup/linux.sh" || status=$?
+bash "$DOTFILES_DIR/scripts/linux.sh" || status=$?
 printf '\nInstaller exit code: %s\n' "$status"
 
 if [[ ${DOTFILES_DEBUG_SHELL:-false} == true && -t 0 && -t 1 ]]; then
-  printf 'Inspect the container. Run bash %q to repeat setup.\n' "$DOTFILES_DIR/setup/linux.sh"
+  printf 'Inspect the container. Run bash %q to repeat setup.\n' "$DOTFILES_DIR/scripts/linux.sh"
   printf 'Exit this shell to stop the container.\n\n'
   bash --noprofile --norc -i || true
 fi

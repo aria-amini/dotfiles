@@ -6,9 +6,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from conftest import ROOT, mise_tools
-from test_setup import Shell
-from test_setup import linux as linux
+from conftest import ROOT, Shell, mise_tools
 
 
 @pytest.fixture(scope="module")
@@ -195,7 +193,7 @@ cat > "$HOME/bin/mise" <<'MISE'
 set -euo pipefail
 [[ $1 == exec && $2 == go && $3 == -- && $4 == go && $5 == build ]]
 [[ $GOFLAGS == -mod=readonly && $GOTOOLCHAIN == local ]]
-[[ " $* " == *" -C $DOTFILES_DIR/setup/linux/caddy-cf "* ]]
+[[ " $* " == *" -C $DOTFILES_DIR/scripts/linux/caddy-cf "* ]]
 printf built >> "$HOME/builds"
 printf '#!/bin/sh\n' > "${@: -2:1}"
 chmod +x "${@: -2:1}"
@@ -253,7 +251,7 @@ build_caddy_cf
 
 
 def test_caddy_module_pins_its_dependencies() -> None:
-    module = ROOT / "setup/linux/caddy-cf"
+    module = ROOT / "scripts/linux/caddy-cf"
     go_mod = (module / "go.mod").read_text()
     assert "github.com/caddyserver/caddy/v2 v" in go_mod
     assert "github.com/caddy-dns/cloudflare v" in go_mod

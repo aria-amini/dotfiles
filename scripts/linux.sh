@@ -7,16 +7,11 @@ DOTFILES_DIR="${DOTFILES_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 OPTIONAL_STEPS="${DOTFILES_WITH:-}"
 SKIP_MANAGED_TOOLS="${DOTFILES_SKIP_MANAGED_TOOLS:-false}"
 
-# shellcheck source=setup/common.sh
-source "$DOTFILES_DIR/setup/common.sh"
-# shellcheck source=setup/linux/host.sh
-source "$DOTFILES_DIR/setup/linux/host.sh"
-# shellcheck source=setup/linux/runtime.sh
-source "$DOTFILES_DIR/setup/linux/runtime.sh"
-# shellcheck source=setup/linux/tools.sh
-source "$DOTFILES_DIR/setup/linux/tools.sh"
-# shellcheck source=setup/linux/services.sh
-source "$DOTFILES_DIR/setup/linux/services.sh"
+source "$DOTFILES_DIR/scripts/common.sh"
+source "$DOTFILES_DIR/scripts/linux/host.sh"
+source "$DOTFILES_DIR/scripts/linux/runtime.sh"
+source "$DOTFILES_DIR/scripts/linux/tools.sh"
+source "$DOTFILES_DIR/scripts/linux/services.sh"
 
 validate_optional_steps() {
   case "$SKIP_MANAGED_TOOLS" in

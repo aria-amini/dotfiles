@@ -31,7 +31,7 @@ Options:
   -h, --help         show this help
 
 Linux core installs base packages, bootstrap tools, Nix, and the login shell.
-Linux full also installs managed tools and workspace tools.
+Linux full also installs the managed tools and gh stack.
 Select optional services interactively or with --with (comma-separated).
 
 On Windows, run bootstrap.ps1 in PowerShell.
@@ -43,23 +43,18 @@ while (($#)); do
   --yes) ASSUME_YES=true ;;
   --dry-run) DRY_RUN=true ;;
   --skip-managed-tools) SKIP_MANAGED_TOOLS=true ;;
-  --profile)
+  --profile | --with | --branch | --source)
     [[ -n "${2:-}" && "$2" != --* ]] || { usage >&2; exit 2; }
-    PROFILE="$2"
+    case "$1" in
+    --profile) PROFILE="$2" ;;
+    --with) OPTIONAL_STEPS="$2" ;;
+    --branch) BRANCH="$2" ;;
+    --source) SOURCE_DIR="$2" ;;
+    esac
     shift
     ;;
   --profile=*) PROFILE="${1#--profile=}" ;;
-  --with)
-    [[ -n "${2:-}" && "$2" != --* ]] || { usage >&2; exit 2; }
-    OPTIONAL_STEPS="$2"
-    shift
-    ;;
   --with=*) OPTIONAL_STEPS="${1#--with=}" ;;
-  --branch | --source)
-    [[ -n "${2:-}" && "$2" != --* ]] || { usage >&2; exit 2; }
-    if [[ $1 == --branch ]]; then BRANCH="$2"; else SOURCE_DIR="$2"; fi
-    shift
-    ;;
   --branch=*) BRANCH="${1#--branch=}" ;;
   --source=*) SOURCE_DIR="${1#--source=}" ;;
   -h | --help) usage; exit 0 ;;
@@ -73,13 +68,13 @@ core | full) ;;
 *) die "unknown profile: $PROFILE (expected core or full)" ;;
 esac
 
-# setup/linux.sh owns the optional step catalog and validates step names.
+# scripts/linux.sh owns the optional step catalog and validates step names.
 [[ $PROFILE == full || -z $OPTIONAL_STEPS ]] || die '--with requires the full profile'
 
 os="$(uname -s)"
 case "$os" in
-Linux) setup_script=linux.sh ;;
-Darwin) setup_script=darwin.sh ;;
+Linux) setup_script=scripts/linux.sh ;;
+Darwin) setup_script=scripts/darwin.sh ;;
 MINGW* | MSYS* | CYGWIN* | Windows*)
   die "run bootstrap.ps1 in PowerShell"
   ;;
@@ -99,11 +94,13 @@ if [[ $DRY_RUN == true ]]; then
   printf '[dry-run] Initialize dotfiles with chezmoi\n'
   [[ -z $BRANCH ]] || printf '[dry-run] Initial repository branch: %s\n' "$BRANCH"
   [[ -z $SOURCE_DIR ]] || printf '[dry-run] Repository directory: %s\n' "$SOURCE_DIR"
-  printf '[dry-run] Run setup/%s from the chezmoi source directory\n' "$setup_script"
+  printf '[dry-run] Run %s from the chezmoi source directory\n' "$setup_script"
   printf '[dry-run] Apply dotfiles\n'
-  [[ $os != Linux ]] || printf '[dry-run] Linux setup profile: %s\n' "$PROFILE"
-  [[ $os != Linux ]] || printf '[dry-run] Optional steps: %s\n' "${OPTIONAL_STEPS:-none}"
-  [[ $os != Linux ]] || printf '[dry-run] Skip managed tools: %s\n' "$SKIP_MANAGED_TOOLS"
+  if [[ $os == Linux ]]; then
+    printf '[dry-run] Linux setup profile: %s\n' "$PROFILE"
+    printf '[dry-run] Optional steps: %s\n' "${OPTIONAL_STEPS:-none}"
+    printf '[dry-run] Skip managed tools: %s\n' "$SKIP_MANAGED_TOOLS"
+  fi
   exit 0
 fi
 
@@ -116,13 +113,12 @@ if ! command -v chezmoi > /dev/null 2>&1; then
   sh "$download_dir/chezmoi.sh" -b "$HOME/.local/bin"
 fi
 
-chezmoi_args=()
-[[ -z $SOURCE_DIR ]] || chezmoi_args+=(--source "$SOURCE_DIR")
-init_args=(--use-builtin-git=true)
+chezmoi_cmd=(chezmoi)
+[[ -z $SOURCE_DIR ]] || chezmoi_cmd+=(--source "$SOURCE_DIR")
+init_args=(init --use-builtin-git=true)
 [[ -z $BRANCH ]] || init_args+=(--branch "$BRANCH")
-# macOS /bin/bash 3.2 treats an empty "${arr[@]}" as unbound under set -u.
-chezmoi ${chezmoi_args[@]+"${chezmoi_args[@]}"} init "${init_args[@]}" aria-amini
-DOTFILES_DIR="$(chezmoi ${chezmoi_args[@]+"${chezmoi_args[@]}"} execute-template '{{ .chezmoi.workingTree }}')"
+"${chezmoi_cmd[@]}" "${init_args[@]}" aria-amini
+DOTFILES_DIR="$("${chezmoi_cmd[@]}" execute-template '{{ .chezmoi.workingTree }}')"
 export DOTFILES_DIR
-[[ -f "$DOTFILES_DIR/setup/$setup_script" ]] || die "setup/$setup_script is missing from $DOTFILES_DIR; use --source DIR --branch BRANCH for a fresh clone of the setup branch"
-bash "$DOTFILES_DIR/setup/$setup_script"
+[[ -f "$DOTFILES_DIR/$setup_script" ]] || die "$setup_script is missing from $DOTFILES_DIR; use --source DIR --branch BRANCH for a fresh clone of the setup branch"
+bash "$DOTFILES_DIR/$setup_script"

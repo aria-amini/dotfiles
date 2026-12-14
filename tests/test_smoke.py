@@ -27,7 +27,7 @@ useradd --create-home --shell /bin/bash smoke
 printf 'smoke ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/smoke
 chmod 0440 /etc/sudoers.d/smoke
 mkdir /dotfiles
-cp -r /source/home /source/setup /source/.chezmoiroot /source/mise-global \\
+cp -r /source/home /source/scripts /source/.chezmoiroot /source/mise-global \\
   /dotfiles/
 chown -R smoke:smoke /dotfiles
 """
@@ -37,7 +37,7 @@ set -Eeuo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL --retry 3 https://get.chezmoi.io -o /tmp/chezmoi-installer.sh
 sh /tmp/chezmoi-installer.sh -b "$HOME/.local/bin"
-bash /dotfiles/setup/linux.sh
+bash /dotfiles/scripts/linux.sh
 """
 
 VERIFY = """
@@ -69,7 +69,7 @@ test ! -s /tmp/hook-reapply.txt
 VERIFY_COLOR = """
 set -Eeuo pipefail
 export PATH="$HOME/.local/bin:$PATH"
-source /dotfiles/setup/linux.sh
+source /dotfiles/scripts/linux.sh
 INTERACTIVE=true
 LOG_FILE="$HOME/ui-transcript.log"
 exec > >(tee -a "$LOG_FILE") 2>&1

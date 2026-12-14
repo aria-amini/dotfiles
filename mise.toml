@@ -1,13 +1,14 @@
 [tools]
-"uv" = "0.12.19"
-"chezmoi" = "2.73.0"
-"shellcheck" = "0.11.0"
+uv = "0.12.19"
+chezmoi = "2.73.0"
+shellcheck = "0.11.0"
+ripgrep = "16.0.0"
 
 [tasks.check]
 description = "Check shell scripts, Python style, and Python types"
-dir = "{{config_root}}"
 run = [
-  "bash scripts/shellcheck.sh",
+  # Chezmoi scripts can lack a .sh suffix. Match the shebang on the first line.
+  '''rg --hidden -g '!.git' -l0U '\A#!.*[ /](ba)?sh(\s|$)' . | xargs -0 shellcheck -x''',
   "uv run --locked ruff check",
   "uv run --locked ruff format --check",
   "uv run --locked basedpyright",
@@ -15,16 +16,13 @@ run = [
 
 [tasks.test]
 description = "Run setup regression tests"
-dir = "{{config_root}}"
 run = "uv run --locked pytest"
 
 [tasks."test:e2e"]
-description = "Run the real Ubuntu core-install smoke test"
-dir = "{{config_root}}"
-run = "uv run --locked pytest --e2e -m e2e -v"
+description = "Run core installs on Arch and Ubuntu in Docker"
+run = "uv run --locked pytest -m e2e -v"
 
 [tasks."debug:linux"]
 description = "Run the local installer in a fresh Ubuntu container"
-dir = "{{config_root}}"
 raw = true
-run = "bash scripts/debug-linux.sh"
+run = "bash tests/debug/linux.sh"
