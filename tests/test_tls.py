@@ -6,9 +6,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from conftest import ROOT, mise_tools
-from test_setup import Shell
-from test_setup import linux as linux
+from conftest import ROOT, Shell, mise_tools
 
 
 @pytest.fixture(scope="module")

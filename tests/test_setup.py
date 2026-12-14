@@ -3,48 +3,10 @@ import re
 import shlex
 import subprocess
 import tomllib
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conftest import ROOT, mise_tools
-
-Shell = Callable[[str], subprocess.CompletedProcess[str]]
-
-
-@pytest.fixture
-def linux(tmp_path: Path) -> Shell:
-    env = {
-        **os.environ,
-        "HOME": str(tmp_path),
-        "PATH": "/usr/bin:/bin",
-        "TMPDIR": str(tmp_path),
-        "DOTFILES_ASSUME_YES": "true",
-        "DOTFILES_PROFILE": "core",
-        "DOTFILES_DIR": str(ROOT),
-        "DOTFILES_WITH": "",
-        "DOTFILES_SKIP_MANAGED_TOOLS": "false",
-        "XDG_CONFIG_HOME": str(tmp_path / ".config"),
-        "XDG_STATE_HOME": str(tmp_path / ".local/state"),
-        "HOST_SYSTEMD_DIR": str(tmp_path / "no-systemd"),
-    }
-
-    def execute(script: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [
-                "bash",
-                "-Eeuo",
-                "pipefail",
-                "-c",
-                'source "$DOTFILES_DIR/scripts/linux.sh"\n' + script,
-            ],
-            env=env,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-
-    return execute
+from conftest import ROOT, Shell, mise_tools
 
 
 def test_transcripts_are_private_and_unique(linux: Shell) -> None:
@@ -90,7 +52,7 @@ if run_task 'Probe' --sudo probe 'two words' "a'b"; then exit 1; else rc=$?; fi
 
 @pytest.mark.parametrize("status", [0, 17])
 def test_dotfile_apply_captures_output_and_preserves_failures(
-    linux: Shell, tmp_path: Path, status: int
+    linux_tty: Shell, tmp_path: Path, status: int
 ) -> None:
     binary = tmp_path / "bin" / "chezmoi"
     binary.parent.mkdir()
@@ -102,8 +64,7 @@ printf '{"plugin":"aamini.sample"}\n'
 exit "$APPLY_STATUS"
 """)
     binary.chmod(0o755)
-    script = f"""
-source "$DOTFILES_DIR/scripts/linux.sh"
+    result = linux_tty(f"""
 export PATH="$HOME/bin:$PATH" APPLY_STATUS={status}
 PROFILE=full
 SKIP_MANAGED_TOOLS=true
@@ -121,9 +82,7 @@ if phase_dotfiles; then rc=0; else rc=$?; fi
 [[ $rc == {status} ]]
 grep -q 'aamini.sample' "$LOG_FILE"
 grep -q 'chezmoi --source' "$LOG_FILE"
-"""
-    command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
-    result = linux(f"script -q -e -c {command} /dev/null")
+""")
     assert result.returncode == 0, result.stdout + result.stderr
     if status == 0:
         assert "aamini.sample" not in result.stdout
@@ -197,9 +156,10 @@ def test_core_rejects_optional_steps(linux: Shell) -> None:
 
 
 @pytest.mark.parametrize("selection", ["", "mise_tools\\ntailscale\\nt3"])
-def test_optional_menu_controls_the_phase_list(linux: Shell, selection: str) -> None:
-    script = f"""
-source "$DOTFILES_DIR/scripts/linux.sh"
+def test_optional_menu_controls_the_phase_list(
+    linux_tty: Shell, selection: str
+) -> None:
+    result = linux_tty(f"""
 PROFILE=full
 INTERACTIVE=true
 gum() {{
@@ -213,9 +173,7 @@ configure_sections
 printf 'selected=%s\\n' "$OPTIONAL_STEPS"
 printf 'skip-managed=%s\\n' "$SKIP_MANAGED_TOOLS"
 printf '%s\\n' "${{SECTIONS[@]}}"
-"""
-    command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
-    result = linux(f"script -q -e -c {command} /dev/null")
+""")
     assert result.returncode == 0, result.stdout + result.stderr
     if selection:
         assert "selected=tailscale,t3" in result.stdout
@@ -348,10 +306,9 @@ printf '%s\\n' "${{NOTES[@]}}"
 
 @pytest.mark.parametrize("status", [0, 17])
 def test_live_output_streams_to_tty_and_preserves_logs(
-    linux: Shell, status: int
+    linux_tty: Shell, status: int
 ) -> None:
-    script = f"""
-source "$DOTFILES_DIR/scripts/linux.sh"
+    result = linux_tty(f"""
 INTERACTIVE=true
 gum() {{ :; }}
 LOG_FILE="$HOME/transcript.log"
@@ -363,9 +320,7 @@ run 'Live probe' --live bash -c \\
 printf 'completed with %s\\n' "$rc"
 sleep 0.05
 grep -q 'live output' "$LOG_FILE"
-"""
-    command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
-    result = linux(f"script -q -e -c {command} /dev/null")
+""")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Live probe..." in result.stdout
     assert "live output" in result.stdout
@@ -548,10 +503,9 @@ managed_tools_status
 
 @pytest.mark.parametrize("skip", ["false", "true"])
 def test_menu_detects_services_and_sets_managed_default(
-    linux: Shell, skip: str
+    linux_tty: Shell, skip: str
 ) -> None:
-    script = f"""
-source "$DOTFILES_DIR/scripts/linux.sh"
+    result = linux_tty(f"""
 PROFILE=full
 INTERACTIVE=true
 SKIP_MANAGED_TOOLS={skip}
@@ -579,9 +533,7 @@ else
 fi
 [[ "$selected" != *'Workspaces'* ]]
 [[ "$SKIP_MANAGED_TOOLS" == {skip} ]]
-"""
-    command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
-    result = linux(f"script -q -e -c {command} /dev/null")
+""")
     assert result.returncode == 0, result.stdout + result.stderr
     assert re.search(r"✓ Docker\s+1\.2\.3\s+Ready", result.stdout)
     assert re.search(r"✓ T3 Code\s+1\.2\.3\s+Ready", result.stdout)
@@ -612,29 +564,39 @@ def test_default_selection_follows_the_request(
     assert (result.returncode == 0) is selected
 
 
-def test_menu_preselects_only_the_requested_steps(linux: Shell) -> None:
-    script = """
-source "$DOTFILES_DIR/scripts/linux.sh"
+@pytest.mark.parametrize(
+    ("requested", "skip", "expected"),
+    [
+        (
+            "",
+            "false",
+            ["Developer tools", "Docker", "Tailscale", "Pitchfork", "T3 Code"],
+        ),
+        ("", "true", ["Docker", "Tailscale", "Pitchfork", "T3 Code"]),
+        ("t3", "false", ["Developer tools", "T3 Code"]),
+        ("docker,t3", "true", ["Docker", "T3 Code"]),
+    ],
+)
+def test_menu_preselects_missing_steps(
+    linux_tty: Shell, tmp_path: Path, requested: str, skip: str, expected: list[str]
+) -> None:
+    result = linux_tty(f"""
 PROFILE=full
 INTERACTIVE=true
-OPTIONAL_STEPS=t3
-setup_step_installed() { return 1; }
-gum() {
-  if [[ "$1" == choose ]]; then
-    printf '%s\\n' "$@" > "$HOME/menu-args"
-  fi
-}
+OPTIONAL_STEPS={requested}
+SKIP_MANAGED_TOOLS={skip}
+setup_step_installed() {{ return 1; }}
+gum() {{
+  printf '%s\\n' "$@" > "$HOME/menu-args"
+}}
 configure_sections
-selected="$(grep -A 1 -- '--selected' "$HOME/menu-args")"
-[[ "$selected" == *'T3 Code'* ]]
-[[ "$selected" == *'Developer tools'* ]]
-for label in Docker Tailscale Pitchfork; do
-  [[ "$selected" != *"$label"* ]]
-done
-"""
-    command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
-    result = linux(f"script -q -e -c {command} /dev/null")
+""")
     assert result.returncode == 0, result.stdout + result.stderr
+    menu = (tmp_path / "menu-args").read_text()
+    args = menu.splitlines()
+    selected = args[args.index("--selected") + 1]
+    assert [row.split("  ", 1)[0] for row in selected.split(",")] == expected
+    assert not re.search("Service not installed|not configured|Workspaces", menu)
 
 
 @pytest.mark.parametrize(
@@ -818,38 +780,6 @@ phase_docker
     assert "docker client only" in result.stdout
 
 
-@pytest.mark.parametrize("skip", ["false", "true"])
-def test_menu_selects_all_missing_options(linux: Shell, skip: str) -> None:
-    script = f"""
-source "$DOTFILES_DIR/scripts/linux.sh"
-PROFILE=full
-INTERACTIVE=true
-SKIP_MANAGED_TOOLS={skip}
-setup_step_installed() {{ return 1; }}
-gum() {{
-  if [[ "$1" == choose ]]; then
-    printf '%s\\n' "$@" > "$HOME/menu-args"
-  fi
-}}
-configure_sections
-selected="$(grep -A 1 -- '--selected' "$HOME/menu-args")"
-for label in Docker Tailscale Pitchfork 'T3 Code'; do
-  [[ "$selected" == *"$label"* ]]
-done
-if [[ {skip} == false ]]; then
-  [[ "$selected" == *'Developer tools'* ]]
-else
-  [[ "$selected" != *'Developer tools'* ]]
-fi
-if grep -E 'Service not installed|not configured|Workspaces' "$HOME/menu-args"; then
-  exit 99
-fi
-"""
-    command = shlex.quote("bash -Eeuo pipefail -c " + shlex.quote(script))
-    result = linux(f"script -q -e -c {command} /dev/null")
-    assert result.returncode == 0, result.stdout + result.stderr
-
-
 def test_full_debug_skip_applies_dotfiles_and_blocks_auto_install(linux: Shell) -> None:
     result = linux("""
 PROFILE=full
@@ -923,42 +853,49 @@ esac
     assert "<COLORTERM=truecolor>" in result.stdout
 
 
+@pytest.fixture
+def age_key(tmp_path: Path) -> Path:
+    key = tmp_path / "key.txt"
+    subprocess.run(["chezmoi", "age-keygen", "--output", str(key)], check=True)
+    return key
+
+
 def run_age_setup(
-    tmp_path: Path, *, key_file: bool, config: str | None = None, encrypted: bool = True
+    tmp_path: Path,
+    key: Path | None = None,
+    *,
+    config: str | None = None,
+    encrypted: bool = True,
+    xdg: Path | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     home = tmp_path / "home"
     source = tmp_path / "source"
-    home.mkdir()
-    source.mkdir()
+    source.mkdir(exist_ok=True)
     if encrypted:
         (source / "encrypted_token.age").write_text("ciphertext")
-    env = {
-        **{k: v for k, v in os.environ.items() if k != "XDG_CONFIG_HOME"},
-        "HOME": str(home),
-        "DOTFILES_DIR": str(source),
-        "DOTFILES_ASSUME_YES": "true",
-    }
+    chezmoi_dir = (xdg or home / ".config") / "chezmoi"
     if config is not None:
-        (home / ".config/chezmoi").mkdir(parents=True)
-        (home / ".config/chezmoi/chezmoi.toml").write_text(config)
-    if key_file:
-        key = tmp_path / "key.txt"
-        subprocess.run(
-            ["chezmoi", "age-keygen", "--output", str(key)], check=True, env=env
-        )
-        env["DOTFILES_AGE_KEY_FILE"] = str(key)
+        chezmoi_dir.mkdir(parents=True)
+        (chezmoi_dir / "chezmoi.toml").write_text(config)
     result = subprocess.run(
-        ["bash", "-c", f'source "{ROOT}/scripts/common.sh"; ensure_age_identity'],
-        env=env,
+        ["bash", "-ec", "source scripts/common.sh; ensure_age_identity"],
+        cwd=ROOT,
+        env={
+            **os.environ,
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg or ""),
+            "DOTFILES_DIR": str(source),
+            "DOTFILES_ASSUME_YES": "true",
+            "DOTFILES_AGE_KEY_FILE": str(key or ""),
+        },
         text=True,
         capture_output=True,
-        check=False,
     )
-    return result, home / ".config/chezmoi"
+    return result, chezmoi_dir
 
 
-def test_age_key_file_configures_encryption(tmp_path: Path) -> None:
-    result, chezmoi_dir = run_age_setup(tmp_path, key_file=True)
+def test_age_key_file_configures_encryption(tmp_path: Path, age_key: Path) -> None:
+    result, chezmoi_dir = run_age_setup(tmp_path, age_key)
     assert result.returncode == 0, result.stderr
     assert (chezmoi_dir / "age-key.txt").stat().st_mode & 0o777 == 0o600
     config = tomllib.loads((chezmoi_dir / "chezmoi.toml").read_text())
@@ -968,86 +905,51 @@ def test_age_key_file_configures_encryption(tmp_path: Path) -> None:
 
 
 def test_missing_age_key_skips_with_hint(tmp_path: Path) -> None:
-    result, chezmoi_dir = run_age_setup(tmp_path, key_file=False)
+    result, chezmoi_dir = run_age_setup(tmp_path)
     assert result.returncode == 0
     assert "Encrypted credentials skipped" in result.stderr
     assert not (chezmoi_dir / "chezmoi.toml").exists()
 
 
-def test_existing_config_is_not_overwritten(tmp_path: Path) -> None:
-    result, chezmoi_dir = run_age_setup(tmp_path, key_file=True, config="[data]\n")
+def test_existing_config_is_not_overwritten(tmp_path: Path, age_key: Path) -> None:
+    result, chezmoi_dir = run_age_setup(tmp_path, age_key, config="[data]\n")
     assert result.returncode == 0
     assert (chezmoi_dir / "chezmoi.toml").read_text() == "[data]\n"
     assert 'encryption = "age"' in result.stderr
 
 
-def test_age_setup_ignores_repos_without_encrypted_files(tmp_path: Path) -> None:
-    result, chezmoi_dir = run_age_setup(tmp_path, key_file=True, encrypted=False)
+def test_age_setup_ignores_repos_without_encrypted_files(
+    tmp_path: Path, age_key: Path
+) -> None:
+    result, chezmoi_dir = run_age_setup(tmp_path, age_key, encrypted=False)
     assert result.returncode == 0
     assert result.stderr == ""
     assert not chezmoi_dir.exists()
 
 
-def test_invalid_age_key_file_is_rejected_and_replaceable(tmp_path: Path) -> None:
+def test_invalid_age_key_file_is_rejected_and_replaceable(
+    tmp_path: Path, age_key: Path
+) -> None:
     bad = tmp_path / "bad.txt"
     bad.write_text("not a key\n")
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "x.age").write_text("c")
-    chezmoi_dir = tmp_path / "home/.config/chezmoi"
-    env = {
-        **{k: v for k, v in os.environ.items() if k != "XDG_CONFIG_HOME"},
-        "HOME": str(tmp_path / "home"),
-        "DOTFILES_DIR": str(source),
-        "DOTFILES_ASSUME_YES": "true",
-        "DOTFILES_AGE_KEY_FILE": str(bad),
-    }
-    run = lambda: subprocess.run(  # noqa: E731
-        ["bash", "-c", f'source "{ROOT}/scripts/common.sh"; ensure_age_identity'],
-        env=env,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    first = run()
+    first, chezmoi_dir = run_age_setup(tmp_path, bad)
     assert first.returncode == 0
     assert "Age key is invalid" in first.stderr
     assert not (chezmoi_dir / "age-key.txt").exists()
-    good = tmp_path / "good.txt"
-    subprocess.run(
-        ["chezmoi", "age-keygen", "--output", str(good)], check=True, env=env
-    )
-    env["DOTFILES_AGE_KEY_FILE"] = str(good)
-    assert run().returncode == 0
+    second, _ = run_age_setup(tmp_path, age_key)
+    assert second.returncode == 0, second.stderr
     assert (chezmoi_dir / "chezmoi.toml").exists()
 
 
-def test_age_config_follows_xdg_config_home(tmp_path: Path) -> None:
+def test_age_config_follows_xdg_config_home(tmp_path: Path, age_key: Path) -> None:
     xdg = tmp_path / "xdg"
-    key = tmp_path / "key.txt"
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "x.age").write_text("c")
-    subprocess.run(["chezmoi", "age-keygen", "--output", str(key)], check=True)
-    result = subprocess.run(
-        ["bash", "-c", f'source "{ROOT}/scripts/common.sh"; ensure_age_identity'],
-        env={
-            **os.environ,
-            "HOME": str(tmp_path / "home"),
-            "XDG_CONFIG_HOME": str(xdg),
-            "DOTFILES_DIR": str(source),
-            "DOTFILES_AGE_KEY_FILE": str(key),
-        },
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    result, _ = run_age_setup(tmp_path, age_key, xdg=xdg)
     assert result.returncode == 0, result.stderr
     assert (xdg / "chezmoi/chezmoi.toml").exists()
 
 
-def test_non_age_encryption_config_is_reported(tmp_path: Path) -> None:
-    result, _ = run_age_setup(tmp_path, key_file=True, config='encryption = "gpg"\n')
+def test_non_age_encryption_config_is_reported(tmp_path: Path, age_key: Path) -> None:
+    result, _ = run_age_setup(tmp_path, age_key, config='encryption = "gpg"\n')
     assert result.returncode == 0
     assert 'encryption = "age"' in result.stderr
 
