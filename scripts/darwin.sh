@@ -3,7 +3,6 @@ set -euo pipefail
 
 [[ "$(uname -s)" == Darwin ]] || { printf 'this setup supports macOS only\n' >&2; exit 1; }
 DOTFILES_DIR="${DOTFILES_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-# shellcheck source=scripts/common.sh
 source "$DOTFILES_DIR/scripts/common.sh"
 cd "$HOME"
 

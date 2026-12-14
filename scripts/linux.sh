@@ -7,15 +7,10 @@ DOTFILES_DIR="${DOTFILES_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 OPTIONAL_STEPS="${DOTFILES_WITH:-}"
 SKIP_MANAGED_TOOLS="${DOTFILES_SKIP_MANAGED_TOOLS:-false}"
 
-# shellcheck source=scripts/common.sh
 source "$DOTFILES_DIR/scripts/common.sh"
-# shellcheck source=scripts/linux/host.sh
 source "$DOTFILES_DIR/scripts/linux/host.sh"
-# shellcheck source=scripts/linux/runtime.sh
 source "$DOTFILES_DIR/scripts/linux/runtime.sh"
-# shellcheck source=scripts/linux/tools.sh
 source "$DOTFILES_DIR/scripts/linux/tools.sh"
-# shellcheck source=scripts/linux/services.sh
 source "$DOTFILES_DIR/scripts/linux/services.sh"
 
 validate_optional_steps() {
