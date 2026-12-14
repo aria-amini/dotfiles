@@ -20,9 +20,6 @@
 !.agents
 !.agents/skills
 !.agents/skills/browser{,/**}
-{{ if $age }}
-!.agents/skills/about-me{,/**}
-{{ end }}
 {{ end }}
 {{ end }}
 {{ if not (has $host (list "windows" "linux" "mac")) }}
@@ -34,7 +31,6 @@
 {{ end }}
 {{ if not $age }}
 .config/personal-secrets
-.agents/skills/about-me
 {{ end }}
 {{ if eq (includeTemplate "omarchy" .chezmoi) "true" }}
 # Omarchy themes Ghostty and tunes it for Hyprland, and its .bash_profile loads

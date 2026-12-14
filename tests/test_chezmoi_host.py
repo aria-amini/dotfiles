@@ -141,18 +141,6 @@ def test_secrets_wait_for_age(tmp_path, config: str, ignored: bool) -> None:
     # Pinned to linux: the Mac now ignores personal-secrets regardless of age.
     rules = render_ignore(tmp_path, config, "linux")
     assert (".config/personal-secrets" in rules) is ignored
-    assert (".agents/skills/about-me" in rules) is ignored
-
-
-@pytest.mark.parametrize(
-    ("config", "deployed"), [("", False), ('encryption = "age"\n', True)]
-)
-def test_windows_gets_about_me_only_with_age(
-    tmp_path, config: str, deployed: bool
-) -> None:
-    rules = render_ignore(tmp_path, config, "windows")
-    assert ("!.agents/skills/about-me{,/**}" in rules) is deployed
-    assert (".agents/skills/about-me" in rules) is not deployed
 
 
 @pytest.mark.parametrize(
