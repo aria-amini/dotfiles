@@ -155,11 +155,11 @@ phase_mise_tools() {
 }
 
 # Caddy with the Cloudflare DNS plugin, built from the pinned module in
-# setup/linux/caddy-cf. go.sum pins every dependency, so the build never trusts
+# scripts/linux/caddy-cf. go.sum pins every dependency, so the build never trusts
 # an on-demand binary. A stamp of the module's files skips unchanged rebuilds.
 : "${CADDY_CF_DIR:=$HOME/.local/share/caddy-cf}"
 build_caddy_cf() {
-  local source="$DOTFILES_DIR/setup/linux/caddy-cf" stamp first_port
+  local source="$DOTFILES_DIR/scripts/linux/caddy-cf" stamp first_port
   stamp="$(cat "$source/go.mod" "$source/go.sum" "$source/main.go" | sha256sum)"
   stamp="${stamp%% *}"
   if [[ -x $CADDY_CF_DIR/caddy-cf && $(cat "$CADDY_CF_DIR/stamp" 2> /dev/null) == "$stamp" ]]; then
@@ -185,7 +185,7 @@ phase_dotfiles() {
   # shellcheck disable=SC2016,SC2153
   run 'Applying dotfiles' env DOTFILES_PROFILE="$PROFILE" DOTFILES_SKIP_MANAGED_TOOLS="$SKIP_MANAGED_TOOLS" bash -Eeuo pipefail -c '
     DOTFILES_DIR="$1"
-    source "$DOTFILES_DIR/setup/common.sh"
+    source "$DOTFILES_DIR/scripts/common.sh"
     apply_dotfiles
   ' _ "$DOTFILES_DIR" || return $?
   ok 'Dotfiles' 'applied'

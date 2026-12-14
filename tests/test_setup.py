@@ -36,7 +36,7 @@ def linux(tmp_path: Path) -> Shell:
                 "-Eeuo",
                 "pipefail",
                 "-c",
-                'source "$DOTFILES_DIR/setup/linux.sh"\n' + script,
+                'source "$DOTFILES_DIR/scripts/linux.sh"\n' + script,
             ],
             env=env,
             text=True,
@@ -103,7 +103,7 @@ exit "$APPLY_STATUS"
 """)
     binary.chmod(0o755)
     script = f"""
-source "$DOTFILES_DIR/setup/linux.sh"
+source "$DOTFILES_DIR/scripts/linux.sh"
 export PATH="$HOME/bin:$PATH" APPLY_STATUS={status}
 PROFILE=full
 SKIP_MANAGED_TOOLS=true
@@ -199,7 +199,7 @@ def test_core_rejects_optional_steps(linux: Shell) -> None:
 @pytest.mark.parametrize("selection", ["", "mise_tools\\ntailscale\\nt3"])
 def test_optional_menu_controls_the_phase_list(linux: Shell, selection: str) -> None:
     script = f"""
-source "$DOTFILES_DIR/setup/linux.sh"
+source "$DOTFILES_DIR/scripts/linux.sh"
 PROFILE=full
 INTERACTIVE=true
 gum() {{
@@ -233,7 +233,7 @@ printf '%s\\n' "${{SECTIONS[@]}}"
 
 def test_bootstrap_forwards_optional_steps_in_preview(linux: Shell) -> None:
     result = linux(
-        'bash "$DOTFILES_DIR/bootstrap.sh" '
+        'bash "$DOTFILES_DIR/scripts/bootstrap.sh" '
         "--dry-run --yes --with t3 --skip-managed-tools"
     )
     assert result.returncode == 0, result.stderr
@@ -247,9 +247,9 @@ def test_bootstrap_runs_setup_from_repository_root(
 ) -> None:
     repo = tmp_path / "dotfiles repo"
     (repo / "home").mkdir(parents=True)
-    (repo / "setup").mkdir()
+    (repo / "scripts").mkdir()
     (repo / ".chezmoiroot").write_text("home\n")
-    (repo / "setup" / "linux.sh").write_text(
+    (repo / "scripts" / "linux.sh").write_text(
         '[[ "$DOTFILES_DIR" == "$FAKE_REPO" ]] || exit 99\n'
         '[[ "$DOTFILES_SKIP_MANAGED_TOOLS" == true ]] || exit 95\n'
         'printf "setup reached repository root\\n"\n'
@@ -280,12 +280,12 @@ esac
     script = (
         f"export FAKE_REPO={shlex.quote(str(repo))}\n"
         f"export EXPECTED_INIT={shlex.quote(expected_init)}\n"
-        f'bash "$DOTFILES_DIR/bootstrap.sh" --yes --skip-managed-tools{flags}'
+        f'bash "$DOTFILES_DIR/scripts/bootstrap.sh" --yes --skip-managed-tools{flags}'
     )
     result = linux(script)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "setup reached repository root" in result.stdout
-    (repo / "setup" / "linux.sh").unlink()
+    (repo / "scripts" / "linux.sh").unlink()
     result = linux(script)
     assert result.returncode != 0
     assert "use --source DIR --branch BRANCH for a fresh clone" in result.stderr
@@ -351,7 +351,7 @@ def test_live_output_streams_to_tty_and_preserves_logs(
     linux: Shell, status: int
 ) -> None:
     script = f"""
-source "$DOTFILES_DIR/setup/linux.sh"
+source "$DOTFILES_DIR/scripts/linux.sh"
 INTERACTIVE=true
 gum() {{ :; }}
 LOG_FILE="$HOME/transcript.log"
@@ -551,7 +551,7 @@ def test_menu_detects_services_and_sets_managed_default(
     linux: Shell, skip: str
 ) -> None:
     script = f"""
-source "$DOTFILES_DIR/setup/linux.sh"
+source "$DOTFILES_DIR/scripts/linux.sh"
 PROFILE=full
 INTERACTIVE=true
 SKIP_MANAGED_TOOLS={skip}
@@ -614,7 +614,7 @@ def test_default_selection_follows_the_request(
 
 def test_menu_preselects_only_the_requested_steps(linux: Shell) -> None:
     script = """
-source "$DOTFILES_DIR/setup/linux.sh"
+source "$DOTFILES_DIR/scripts/linux.sh"
 PROFILE=full
 INTERACTIVE=true
 OPTIONAL_STEPS=t3
@@ -821,7 +821,7 @@ phase_docker
 @pytest.mark.parametrize("skip", ["false", "true"])
 def test_menu_selects_all_missing_options(linux: Shell, skip: str) -> None:
     script = f"""
-source "$DOTFILES_DIR/setup/linux.sh"
+source "$DOTFILES_DIR/scripts/linux.sh"
 PROFILE=full
 INTERACTIVE=true
 SKIP_MANAGED_TOOLS={skip}
@@ -899,7 +899,10 @@ def test_debug_runner_forwards_managed_skip(linux: Shell, tmp_path: Path) -> Non
     binary.write_text("""#!/usr/bin/env bash
 case "$1" in
 info) exit 0 ;;
-build) printf 'debug-image\n' ;;
+build)
+  [[ -f "$3/Dockerfile" ]] || exit 98
+  printf 'debug-image\n'
+  ;;
 run) printf '<%s>\n' "$@" ;;
 *) exit 99 ;;
 esac
@@ -908,10 +911,12 @@ esac
     result = linux(
         f"export PATH={shlex.quote(str(binary.parent))}:$PATH\n"
         "export TERM=xterm-256color COLORTERM=truecolor\n"
-        'bash "$DOTFILES_DIR/scripts/debug-linux.sh" '
+        'bash "$DOTFILES_DIR/tests/debug/linux.sh" '
         "--skip-managed-tools --yes --no-shell"
     )
     assert result.returncode == 0, result.stdout + result.stderr
+    for path in (".chezmoiroot", "home", "scripts", "mise-global"):
+        assert f"<{ROOT}/{path}:/source/{path}:ro>" in result.stdout
     assert "<DOTFILES_SKIP_MANAGED_TOOLS=true>" in result.stdout
     assert "<DOTFILES_PROFILE=full>" in result.stdout
     assert "<TERM=xterm-256color>" in result.stdout
@@ -943,7 +948,7 @@ def run_age_setup(
         )
         env["DOTFILES_AGE_KEY_FILE"] = str(key)
     result = subprocess.run(
-        ["bash", "-c", f'source "{ROOT}/setup/common.sh"; ensure_age_identity'],
+        ["bash", "-c", f'source "{ROOT}/scripts/common.sh"; ensure_age_identity'],
         env=env,
         text=True,
         capture_output=True,
@@ -998,7 +1003,7 @@ def test_invalid_age_key_file_is_rejected_and_replaceable(tmp_path: Path) -> Non
         "DOTFILES_AGE_KEY_FILE": str(bad),
     }
     run = lambda: subprocess.run(  # noqa: E731
-        ["bash", "-c", f'source "{ROOT}/setup/common.sh"; ensure_age_identity'],
+        ["bash", "-c", f'source "{ROOT}/scripts/common.sh"; ensure_age_identity'],
         env=env,
         text=True,
         capture_output=True,
@@ -1025,7 +1030,7 @@ def test_age_config_follows_xdg_config_home(tmp_path: Path) -> None:
     (source / "x.age").write_text("c")
     subprocess.run(["chezmoi", "age-keygen", "--output", str(key)], check=True)
     result = subprocess.run(
-        ["bash", "-c", f'source "{ROOT}/setup/common.sh"; ensure_age_identity'],
+        ["bash", "-c", f'source "{ROOT}/scripts/common.sh"; ensure_age_identity'],
         env={
             **os.environ,
             "HOME": str(tmp_path / "home"),

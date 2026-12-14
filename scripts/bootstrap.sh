@@ -73,7 +73,7 @@ core | full) ;;
 *) die "unknown profile: $PROFILE (expected core or full)" ;;
 esac
 
-# setup/linux.sh owns the optional step catalog and validates step names.
+# scripts/linux.sh owns the optional step catalog and validates step names.
 [[ $PROFILE == full || -z $OPTIONAL_STEPS ]] || die '--with requires the full profile'
 
 os="$(uname -s)"
@@ -99,7 +99,7 @@ if [[ $DRY_RUN == true ]]; then
   printf '[dry-run] Initialize dotfiles with chezmoi\n'
   [[ -z $BRANCH ]] || printf '[dry-run] Initial repository branch: %s\n' "$BRANCH"
   [[ -z $SOURCE_DIR ]] || printf '[dry-run] Repository directory: %s\n' "$SOURCE_DIR"
-  printf '[dry-run] Run setup/%s from the chezmoi source directory\n' "$setup_script"
+  printf '[dry-run] Run scripts/%s from the chezmoi source directory\n' "$setup_script"
   printf '[dry-run] Apply dotfiles\n'
   [[ $os != Linux ]] || printf '[dry-run] Linux setup profile: %s\n' "$PROFILE"
   [[ $os != Linux ]] || printf '[dry-run] Optional steps: %s\n' "${OPTIONAL_STEPS:-none}"
@@ -124,5 +124,5 @@ init_args=(--use-builtin-git=true)
 chezmoi ${chezmoi_args[@]+"${chezmoi_args[@]}"} init "${init_args[@]}" aria-amini
 DOTFILES_DIR="$(chezmoi ${chezmoi_args[@]+"${chezmoi_args[@]}"} execute-template '{{ .chezmoi.workingTree }}')"
 export DOTFILES_DIR
-[[ -f "$DOTFILES_DIR/setup/$setup_script" ]] || die "setup/$setup_script is missing from $DOTFILES_DIR; use --source DIR --branch BRANCH for a fresh clone of the setup branch"
-bash "$DOTFILES_DIR/setup/$setup_script"
+[[ -f "$DOTFILES_DIR/scripts/$setup_script" ]] || die "scripts/$setup_script is missing from $DOTFILES_DIR; use --source DIR --branch BRANCH for a fresh clone of the setup branch"
+bash "$DOTFILES_DIR/scripts/$setup_script"

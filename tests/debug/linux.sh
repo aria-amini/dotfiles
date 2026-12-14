@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PROFILE=full
 ASSUME_YES=false
 INSPECT_SHELL=true
@@ -11,7 +11,7 @@ CONTAINER="dotfiles-debug-$(date +%Y%m%d-%H%M%S)-$RANDOM"
 
 usage() {
   cat << 'EOF'
-Usage: bash scripts/debug-linux.sh [options]
+Usage: bash tests/debug/linux.sh [options]
 
 Run the local Linux installer in a fresh Ubuntu 24.04 container.
 Keep the container and open a shell after setup for inspection.
@@ -53,11 +53,11 @@ core | full) ;;
 esac
 DOTFILES_DIR="$ROOT" DOTFILES_PROFILE="$PROFILE" DOTFILES_WITH="$OPTIONAL_STEPS" \
   DOTFILES_SKIP_MANAGED_TOOLS="$SKIP_MANAGED_TOOLS" \
-  bash -c 'source "$1/setup/linux.sh"; validate_optional_steps' _ "$ROOT"
+  bash -c 'source "$1/scripts/linux.sh"; validate_optional_steps' _ "$ROOT"
 
 command -v docker > /dev/null 2>&1 || { printf 'Docker is required.\n' >&2; exit 1; }
 docker info > /dev/null
-image="$(docker build --quiet --file "$ROOT/scripts/debug-linux.Dockerfile" "$ROOT/scripts")"
+image="$(docker build --quiet "$ROOT/tests/debug")"
 
 terminal_args=()
 if [[ -t 0 && -t 1 ]]; then
@@ -74,7 +74,8 @@ printf 'Remove:    docker rm %s\n\n' "$CONTAINER"
 
 docker run --name "$CONTAINER" "${terminal_args[@]}" \
   --volume "$ROOT/home:/source/home:ro" \
-  --volume "$ROOT/setup:/source/setup:ro" \
+  --volume "$ROOT/scripts:/source/scripts:ro" \
+  --volume "$ROOT/mise-global:/source/mise-global:ro" \
   --volume "$ROOT/.chezmoiroot:/source/.chezmoiroot:ro" \
   --env DOTFILES_PROFILE="$PROFILE" \
   --env DOTFILES_ASSUME_YES="$ASSUME_YES" \

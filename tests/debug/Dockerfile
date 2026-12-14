@@ -8,7 +8,7 @@ RUN apt-get update \
     && printf 'debug ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/debug \
     && chmod 0440 /etc/sudoers.d/debug
 
-COPY debug-linux-container.sh /usr/local/bin/debug-linux
+COPY entrypoint.sh /usr/local/bin/debug-linux
 
 ENV HOME=/home/debug USER=debug SHELL=/bin/bash
 ENV PATH=/home/debug/.local/bin:/home/debug/.nix-profile/bin:/home/debug/.local/share/mise/shims:$PATH
