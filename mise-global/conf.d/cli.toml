@@ -5,7 +5,6 @@
 
 # ── Dotfile ──────────────────────────────────────────────────────
 "chezmoi" = "latest"
-"age" = "latest"
 
 # ── Search and navigation ────────────────────────────────────────
 "fzf" = "latest"

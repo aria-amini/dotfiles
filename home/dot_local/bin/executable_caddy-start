@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$HOME"
 credentials="$HOME/.config/personal-secrets/caddy.env"
 if [[ ! -s "$credentials" ]]; then
-  printf 'Caddy startup failed: %s is missing or empty.\n' "$credentials" >&2
+  printf 'Caddy startup failed: %s is missing or empty. Add a line: export CF_API_TOKEN=<Cloudflare API token>\n' "$credentials" >&2
   exit 1
 fi
 unset CF_API_TOKEN
