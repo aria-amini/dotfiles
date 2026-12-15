@@ -8,7 +8,6 @@ Personal machine setup managed with chezmoi and mise.
 bash <(curl -fsSL https://raw.githubusercontent.com/aria-amini/dotfiles/main/scripts/bootstrap.sh)
 ```
 
-Press Enter at the age key prompt to skip encrypted files.
 Append `--help` for options or `--dry-run` to preview setup.
 
 ## Windows

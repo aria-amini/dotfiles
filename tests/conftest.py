@@ -23,7 +23,6 @@ def run_linux(
         "TMPDIR": str(tmp_path),
         "DOTFILES_ASSUME_YES": "true",
         "DOTFILES_PROFILE": "core",
-        "DOTFILES_AGE_KEY_FILE": "",
         "DOTFILES_DIR": str(ROOT),
         "DOTFILES_WITH": "",
         "DOTFILES_SKIP_MANAGED_TOOLS": "false",

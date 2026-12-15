@@ -1,8 +1,5 @@
-import os
 import re
 import shlex
-import subprocess
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -830,107 +827,6 @@ esac
     assert "<DOTFILES_PROFILE=full>" in result.stdout
     assert "<TERM=xterm-256color>" in result.stdout
     assert "<COLORTERM=truecolor>" in result.stdout
-
-
-@pytest.fixture
-def age_key(tmp_path: Path) -> Path:
-    key = tmp_path / "key.txt"
-    subprocess.run(["chezmoi", "age-keygen", "--output", str(key)], check=True)
-    return key
-
-
-def run_age_setup(
-    tmp_path: Path,
-    key: Path | None = None,
-    *,
-    config: str | None = None,
-    encrypted: bool = True,
-    xdg: Path | None = None,
-) -> tuple[subprocess.CompletedProcess[str], Path]:
-    home = tmp_path / "home"
-    source = tmp_path / "source"
-    source.mkdir(exist_ok=True)
-    if encrypted:
-        (source / "encrypted_token.age").write_text("ciphertext")
-    chezmoi_dir = (xdg or home / ".config") / "chezmoi"
-    if config is not None:
-        chezmoi_dir.mkdir(parents=True)
-        (chezmoi_dir / "chezmoi.toml").write_text(config)
-    result = subprocess.run(
-        ["bash", "-ec", "source scripts/common.sh; ensure_age_identity"],
-        cwd=ROOT,
-        env={
-            **os.environ,
-            "HOME": str(home),
-            "XDG_CONFIG_HOME": str(xdg or ""),
-            "DOTFILES_DIR": str(source),
-            "DOTFILES_ASSUME_YES": "true",
-            "DOTFILES_AGE_KEY_FILE": str(key or ""),
-        },
-        text=True,
-        capture_output=True,
-    )
-    return result, chezmoi_dir
-
-
-def test_age_key_file_configures_encryption(tmp_path: Path, age_key: Path) -> None:
-    result, chezmoi_dir = run_age_setup(tmp_path, age_key)
-    assert result.returncode == 0, result.stderr
-    assert (chezmoi_dir / "age-key.txt").stat().st_mode & 0o777 == 0o600
-    config = tomllib.loads((chezmoi_dir / "chezmoi.toml").read_text())
-    assert config["encryption"] == "age"
-    assert config["age"]["recipient"].startswith("age1")
-    assert "skipped" not in result.stderr
-
-
-def test_missing_age_key_skips_with_hint(tmp_path: Path) -> None:
-    result, chezmoi_dir = run_age_setup(tmp_path)
-    assert result.returncode == 0
-    assert "Encrypted credentials skipped" in result.stderr
-    assert not (chezmoi_dir / "chezmoi.toml").exists()
-
-
-def test_existing_config_is_not_overwritten(tmp_path: Path, age_key: Path) -> None:
-    result, chezmoi_dir = run_age_setup(tmp_path, age_key, config="[data]\n")
-    assert result.returncode == 0
-    assert (chezmoi_dir / "chezmoi.toml").read_text() == "[data]\n"
-    assert 'encryption = "age"' in result.stderr
-
-
-def test_age_setup_ignores_repos_without_encrypted_files(
-    tmp_path: Path, age_key: Path
-) -> None:
-    result, chezmoi_dir = run_age_setup(tmp_path, age_key, encrypted=False)
-    assert result.returncode == 0
-    assert result.stderr == ""
-    assert not chezmoi_dir.exists()
-
-
-def test_invalid_age_key_file_is_rejected_and_replaceable(
-    tmp_path: Path, age_key: Path
-) -> None:
-    bad = tmp_path / "bad.txt"
-    bad.write_text("not a key\n")
-    first, chezmoi_dir = run_age_setup(tmp_path, bad)
-    assert first.returncode == 0
-    assert "Age key is invalid" in first.stderr
-    assert not (chezmoi_dir / "age-key.txt").exists()
-    second, _ = run_age_setup(tmp_path, age_key)
-    assert second.returncode == 0, second.stderr
-    assert (chezmoi_dir / "chezmoi.toml").exists()
-
-
-def test_age_config_follows_xdg_config_home(tmp_path: Path, age_key: Path) -> None:
-    xdg = tmp_path / "xdg"
-    result, _ = run_age_setup(tmp_path, age_key, xdg=xdg)
-    assert result.returncode == 0, result.stderr
-    assert (xdg / "chezmoi/chezmoi.toml").exists()
-
-
-def test_non_age_encryption_config_is_reported(tmp_path: Path, age_key: Path) -> None:
-    result, _ = run_age_setup(tmp_path, age_key, config='encryption = "gpg"\n')
-    assert result.returncode == 0
-    assert 'encryption = "age"' in result.stderr
 
 
 @pytest.mark.parametrize("supported", [True, False])
