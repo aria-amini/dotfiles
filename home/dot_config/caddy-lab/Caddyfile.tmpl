@@ -14,11 +14,41 @@ https://*.{{ .proxy.tld }} {
 		path /healthz
 	}
 	respond @health "ok" 200
+	# The jobs dashboard is served only at jobs.ariaamini.com (below); its
+	# Pitchfork dev name stays internal to that site.
+	@jobs host jobs.{{ .proxy.tld }}
+	respond @jobs 404
 	reverse_proxy https://127.0.0.1:9443 {
 		header_up Host {host}
 		transport http {
 			tls_trust_pool file {{ .chezmoi.homeDir }}/.local/state/pitchfork/proxy/ca.pem
 			tls_server_name {host}
+		}
+	}
+}
+
+https://{{ .proxy.vault }} {
+	bind {env.CADDY_BIND}
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	reverse_proxy 127.0.0.1:8200
+}
+
+# The career-ops dashboard is a tool, not an app under test, so it gets a name
+# outside the dev wildcard, which refuses its dev name. Requests go through the
+# Pitchfork proxy as that dev host, so an idle dashboard still starts on the
+# next request.
+https://jobs.ariaamini.com {
+	bind {env.CADDY_BIND}
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	reverse_proxy https://127.0.0.1:9443 {
+		header_up Host jobs.{{ .proxy.tld }}
+		transport http {
+			tls_trust_pool file {{ .chezmoi.homeDir }}/.local/state/pitchfork/proxy/ca.pem
+			tls_server_name jobs.{{ .proxy.tld }}
 		}
 	}
 }
