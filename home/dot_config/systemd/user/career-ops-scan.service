@@ -1,9 +1,12 @@
 [Unit]
 Description=Scan job boards for new career-ops postings
-# The career-ops workspace holds a CV, so it lives outside the dotfiles.
-ConditionPathExists=%h/apps/career-ops/portals.yml
+# The career-ops code and its private data repo live outside the dotfiles.
+ConditionPathExists=%h/apps/career-ops/scan.mjs
+ConditionPathExists=%h/apps/career-data/.git
 
 [Service]
 Type=oneshot
 WorkingDirectory=%h/apps/career-ops
 ExecStart=%h/.local/share/vite-plus/bin/node scan.mjs --quiet
+# Back up the day's data to the private career-data repo.
+ExecStartPost=/usr/bin/sh -c 'cd "$HOME/apps/career-data" && git add -A && { git diff --cached --quiet || git commit -q -m "Daily scan $(date +%%F)"; } && git push -q'
