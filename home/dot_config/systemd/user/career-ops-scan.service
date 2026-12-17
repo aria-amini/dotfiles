@@ -1,0 +1,9 @@
+[Unit]
+Description=Scan job boards for new career-ops postings
+# The career-ops workspace holds a CV, so it lives outside the dotfiles.
+ConditionPathExists=%h/apps/career-ops/portals.yml
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/career-ops
+ExecStart=%h/.local/share/vite-plus/bin/node scan.mjs --quiet
