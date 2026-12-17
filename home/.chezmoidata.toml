@@ -1,5 +1,7 @@
 [proxy]
 tld = "dev.ariaamini.com"
+# The home server's OpenBao, reachable only over the tailnet.
+vault = "vault.ariaamini.com"
 
 [vm]
 user = "aria-amini"
