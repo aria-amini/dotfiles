@@ -788,6 +788,7 @@ SKIP_MANAGED_TOOLS=true
 run() { printf '%s\n' "$*"; }
 run_task() { :; }
 root_plain() { return 1; }
+install_system_caddy() { :; }
 mise() { printf '/tools/node/bin/node\n'; }
 mkdir -p "$HOME/.local/state/pitchfork/proxy"
 touch "$HOME/.local/state/pitchfork/proxy/ca.pem"

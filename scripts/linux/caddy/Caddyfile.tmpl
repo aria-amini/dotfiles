@@ -1,4 +1,10 @@
+# Rendered to /etc/caddy-lab/Caddyfile by the setup's Pitchfork step. Caddy runs
+# as the caddy-lab system service, out of reach of agents, which run as the
+# login user. With the admin API off, an agent on this machine cannot rewrite
+# the config at runtime either.
 {
+	admin off
+	storage file_system /var/lib/caddy-lab
 	auto_https disable_redirects
 	skip_install_trust
 	persist_config off
@@ -21,7 +27,7 @@ https://*.{{ .proxy.tld }} {
 	reverse_proxy https://127.0.0.1:9443 {
 		header_up Host {host}
 		transport http {
-			tls_trust_pool file {{ .chezmoi.homeDir }}/.local/state/pitchfork/proxy/ca.pem
+			tls_trust_pool file /etc/caddy-lab/pitchfork-ca.pem
 			tls_server_name {host}
 		}
 	}
@@ -47,7 +53,7 @@ https://jobs.ariaamini.com {
 	reverse_proxy https://127.0.0.1:9443 {
 		header_up Host jobs.{{ .proxy.tld }}
 		transport http {
-			tls_trust_pool file {{ .chezmoi.homeDir }}/.local/state/pitchfork/proxy/ca.pem
+			tls_trust_pool file /etc/caddy-lab/pitchfork-ca.pem
 			tls_server_name jobs.{{ .proxy.tld }}
 		}
 	}

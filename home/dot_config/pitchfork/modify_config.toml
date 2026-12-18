@@ -1,18 +1,13 @@
 # chezmoi:modify-template
 {{- $config := .chezmoi.stdin | fromToml -}}
-{{- $tls := dict
-    "run" "exec \"$HOME/.local/bin/caddy-start\""
-    "retry" true
-    "proxy" false
-    "boot_start" true
-    "mise" true
-    "ready_cmd" (dict "run" "\"$HOME/.local/bin/caddy-health\"" "timeout" "180s")
-    "health_cmd" (dict "run" "\"$HOME/.local/bin/caddy-health\"" "interval" "30s" "timeout" "5s" "retries" 3)
--}}
-{{- /* Caddy terminates TLS and proxies to this loopback-only port. A dev server
-     with no proxy traffic for 30 minutes stops; the next request starts it. */ -}}
+{{- /* Caddy runs as a system service (scripts/linux/caddy) and proxies to this
+     loopback-only port, so drop the Caddy daemon Pitchfork used to run. A dev
+     server with no proxy traffic for 30 minutes stops; the next request starts
+     it. */ -}}
+{{- if hasKey $config "daemons" -}}
+{{-   $_ := unset $config.daemons "tls" -}}
+{{- end -}}
 {{- $config = $config
-    | setValueAtPath "daemons.tls" $tls
     | setValueAtPath "settings.proxy.enable" true
     | setValueAtPath "settings.proxy.host" "127.0.0.1"
     | setValueAtPath "settings.proxy.port" 9443

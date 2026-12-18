@@ -202,6 +202,73 @@ phase_pitchfork() {
   if ! "$pitchfork_bin" proxy status | grep -q 'Trusted: yes'; then
     run_task 'Trusting the Pitchfork CA' --sudo "$pitchfork_bin" proxy trust
   fi
+  install_system_caddy "$ca"
+}
+
+# Caddy terminates TLS for the Pitchfork URLs and the other tailnet sites. It
+# runs as the caddy-lab system service, under its own account, so agents (which
+# run as the login user) cannot change its binary, config, certificates, or
+# Cloudflare token. Changing a site means rerunning this step.
+CADDY_LAB_LIB=/usr/local/lib/caddy-lab
+CADDY_LAB_ETC=/etc/caddy-lab
+
+install_system_caddy() {
+  local ca="$1" source="$DOTFILES_DIR/scripts/linux/caddy" staging
+  local token="$HOME/.config/personal-secrets/caddy.env"
+  need_sudo || return $?
+  if ! root_plain test -s "$CADDY_LAB_ETC/cloudflare.env"; then
+    if [[ ! -s $token ]]; then
+      warn "Caddy not set up: add $token with a line: export CF_API_TOKEN=<Cloudflare API token>, then rerun"
+      return
+    fi
+    # The token moves to a root-only file; the agent-readable copy goes away.
+    staging="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/caddy-lab-XXXXXX")"
+    (
+      unset CF_API_TOKEN
+      # shellcheck source=/dev/null
+      source "$token"
+      [[ -n ${CF_API_TOKEN:-} ]] || die "$token sets no CF_API_TOKEN"
+      printf 'CF_API_TOKEN=%s\n' "$CF_API_TOKEN" > "$staging/cloudflare.env"
+    ) || return $?
+    run_task 'Installing the Cloudflare token' --sudo install -D -m 0600 "$staging/cloudflare.env" "$CADDY_LAB_ETC/cloudflare.env"
+    rm -rf -- "$staging" "$token"
+  fi
+  build_caddy_cf || return $?
+  staging="$(mktemp -d "${TMPDIR:-/tmp}/caddy-lab-XXXXXX")"
+  chezmoi execute-template --source "$DOTFILES_DIR/home" \
+    < "$source/Caddyfile.tmpl" > "$staging/Caddyfile" || return $?
+  run_task 'Installing the Caddy config' --sudo install -D -m 0644 "$staging/Caddyfile" "$CADDY_LAB_ETC/Caddyfile"
+  rm -rf -- "$staging"
+  run_task 'Installing the Pitchfork CA for Caddy' --sudo install -D -m 0644 "$ca" "$CADDY_LAB_ETC/pitchfork-ca.pem"
+  run_task 'Installing the Caddy launcher' --sudo install -D -m 0755 "$source/start" "$CADDY_LAB_LIB/start"
+  run_task 'Installing the Caddy service' --sudo install -D -m 0644 "$source/caddy-lab.service" /etc/systemd/system/caddy-lab.service
+  run_task 'Reloading systemd' --sudo systemctl daemon-reload
+  run_task 'Enabling Caddy' --sudo systemctl enable caddy-lab
+  run_task 'Restarting Caddy' --sudo systemctl restart caddy-lab
+}
+
+# Caddy with the Cloudflare DNS plugin, built from the pinned module in
+# scripts/linux/caddy-cf. go.sum pins every dependency, so the build never trusts
+# an on-demand binary. A root-owned stamp of the module's files skips unchanged
+# rebuilds.
+build_caddy_cf() {
+  local source="$DOTFILES_DIR/scripts/linux/caddy-cf" stamp build
+  stamp="$(cat "$source/go.mod" "$source/go.sum" "$source/main.go" | sha256sum)"
+  stamp="${stamp%% *}"
+  if [[ -x $CADDY_LAB_LIB/caddy && $(cat "$CADDY_LAB_LIB/stamp" 2> /dev/null) == "$stamp" ]]; then
+    ok 'Caddy' 'up to date'
+    return
+  fi
+  build="$(mktemp -d "${TMPDIR:-/tmp}/caddy-cf-XXXXXX")"
+  # go build -C keeps mise out of the repo, whose mise.toml may be untrusted.
+  run 'Building Caddy from source' env GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
+    mise exec go -- go build -C "$source" -trimpath -ldflags='-s -w' \
+    -o "$build/caddy" . || return $?
+  printf '%s\n' "$stamp" > "$build/stamp"
+  run 'Installing Caddy' --sudo install -D -m 0755 "$build/caddy" "$CADDY_LAB_LIB/caddy" || return $?
+  run 'Recording the Caddy build' --sudo install -m 0644 "$build/stamp" "$CADDY_LAB_LIB/stamp" || return $?
+  rm -rf -- "$build"
+  ok 'Caddy' 'built from source'
 }
 
 setup_t3_browser() {

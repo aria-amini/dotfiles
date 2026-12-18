@@ -1,9 +1,7 @@
 **/__pycache__
 {{ $host := includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default "")) -}}
 {{ if eq $host "mac" }}
-.config/caddy-lab
 .config/pitchfork/config.toml
-.local/bin/caddy-start
 .local/bin/caddy-health
 .agents/skills/tailnet-publish
 {{ else if ne $host "linux" }}
