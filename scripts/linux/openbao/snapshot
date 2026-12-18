@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Saves a Raft snapshot for openbao-snapshot.service and keeps two weeks of
+# them. Snapshots stay encrypted: restoring one needs the unseal key.
+set -euo pipefail
+
+export BAO_ADDR=http://127.0.0.1:8200
+BAO_TOKEN="$(< "$CREDENTIALS_DIRECTORY/token")"
+export BAO_TOKEN
+dir="$STATE_DIRECTORY"
+
+# The token is periodic: each run renews it, so it lives while backups run.
+bao token renew > /dev/null
+bao operator raft snapshot save "$dir/$(date -u +%Y%m%dT%H%M%SZ).snap"
+find "$dir" -name '*.snap' -mtime +13 -delete
