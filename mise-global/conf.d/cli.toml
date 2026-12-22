@@ -13,6 +13,6 @@
 "zoxide" = "latest"
 "yazi" = "latest"
 "bat" = "latest"
-"nix:eza" = "latest"
+"eza" = "latest"
 "nix:erdtree" = "latest"
 "jq" = "latest"

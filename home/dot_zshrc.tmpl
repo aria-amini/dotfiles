@@ -77,7 +77,9 @@ lg() {
   fi
   return $rc
 }
-alias ls='eza -1 --icons --group-directories-first'
+# Only in a terminal: elsewhere, such as in agent shells, eza waits for file
+# names on its input and a plain ls hangs.
+[[ -t 0 ]] && (( $+commands[eza] )) && alias ls='eza -1 --icons --group-directories-first'
 alias vim='nvim'
 
 function y() {
