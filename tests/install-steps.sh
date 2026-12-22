@@ -4,16 +4,12 @@ set -Eeuo pipefail
 trap 'printf "Failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 
-claude="$HOME/.claude.json"
 pitchfork="$HOME/.config/pitchfork/config.toml"
 
 install() {
-  # Chezmoi edits these two files in place. Start with real content in them, so
-  # verify can tell that a machine's own settings survive.
+  # Chezmoi edits this file in place. Start with real content in it, so verify
+  # can tell that a machine's own settings survive.
   mkdir -p "$(dirname "$pitchfork")"
-  cat > "$claude" << 'JSON'
-{"oauthAccount": {"emailAddress": "smoke@example.com"}, "mcpServers": {"other": {"command": "keep-claude"}}}
-JSON
   cat > "$pitchfork" << 'TOML'
 [daemons.other]
 run = "keep-pitchfork"
@@ -57,9 +53,6 @@ verify() {
   [[ -s $HOME/.zshrc && -s $HOME/.config/mise/config.toml && -s $HOME/AGENTS.md ]]
   [[ -x $HOME/.config/mise/tasks/get-url ]]
   local kept rerun steps
-  for kept in smoke@example.com keep-claude chrome-devtools-mcp-headless; do
-    grep -qF "$kept" "$claude"
-  done
   for kept in keep-pitchfork /keep-slug 'port = 9443'; do
     grep -qF "$kept" "$pitchfork"
   done

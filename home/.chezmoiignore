@@ -8,16 +8,8 @@
 !.ssh{,/**}
 !.config
 !.config/wezterm{,/**}
-!.claude.json
-!.claude
-!.claude/skills
-!.agents
-!.agents/skills
-!.agents/skills/browser{,/**}
 {{ end }}
 {{ if ne .chezmoi.os "linux" }}
-.local/bin/chrome-devtools-mcp-headless
-.config/systemd/user/agent-browser*
 .config/systemd/user/career-ops-scan.*
 {{ end }}
 {{ if eq (get (get .chezmoi "osRelease" | default dict) "id" | default "") "omarchy" }}
