@@ -85,7 +85,8 @@ Handle every unresolved thread, whenever it was opened, and checks and comments
 newer than the latest push. Verify each finding against the source. Fix real
 ones in `[review]` commits, prove each fix, and push once per review. Dismiss
 the rest with a one-line reason that leads with the conclusion and cites the
-code or check. Resolve each thread after your reply posts.
+code or check, with no secrets or private details. Resolve each thread after
+your reply posts.
 
 Review loops grow a PR one cheap-looking fix at a time. Prefer the fix that
 deletes or narrows code. Decline unneeded tests (cite the repo's testing bar),
