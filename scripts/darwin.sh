@@ -34,7 +34,8 @@ if ! gh auth status &> /dev/null; then
 fi
 
 if [[ $unattended == true ]]; then
-  chezmoi --source "$DOTFILES_DIR" --no-tty --error-on-conflict apply
+  # With no input, this stops at a file you changed and names it.
+  chezmoi --source "$DOTFILES_DIR" --no-tty apply < /dev/null
 else
   chezmoi --source "$DOTFILES_DIR" apply
 fi

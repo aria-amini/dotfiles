@@ -9,6 +9,8 @@ trap 'echo "✗ Setup failed at: $STEP" >&2' ERR
 
 DOTFILES_DIR="${DOTFILES_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+# Keep mise from reading the config of the folder setup starts in.
+cd "$HOME"
 
 SERVICES=(docker tailscale pitchfork t3)
 declare -A NAMES=([docker]=Docker [tailscale]=Tailscale [pitchfork]=Pitchfork [t3]='T3 Code')
@@ -97,7 +99,8 @@ is_ready() {
   docker) systemctl is-enabled docker && id -nG "$USER" | grep -w docker ;;
   tailscale) tailscale status ;;
   pitchfork) systemctl is-enabled caddy-lab ;;
-  t3) [[ -f $HOME/.config/systemd/user/t3code.service ]] ;;
+  # The desktop app brings its own server and command.
+  t3) [[ -f $HOME/.config/systemd/user/t3code.service || -x $HOME/.t3/bin/t3 ]] ;;
   esac > /dev/null 2>&1
 }
 
@@ -151,20 +154,23 @@ setup_tailscale() {
       return
     fi
   fi
-  root 'Turning on Tailscale SSH' tailscale set --ssh --operator="$USER" \
+  root 'Letting you run Tailscale without sudo' tailscale set --operator="$USER"
+  root 'Turning on Tailscale SSH' tailscale set --ssh \
     || warn "Tailscale SSH is off. Check the tailnet's access rules."
 }
 
 setup_pitchfork() {
-  local ca="$HOME/.local/state/pitchfork/proxy/ca.pem"
+  local ca="$HOME/.local/state/pitchfork/proxy/ca.pem" pitchfork
   run 'Installing Pitchfork' mise install pitchfork
+  # Dev servers inherit its PATH, so don't start it through mise's shim.
+  pitchfork="$(mise which pitchfork)"
   root 'Keeping your services running after logout' loginctl enable-linger "$USER"
-  run 'Enabling Pitchfork at boot' pitchfork boot enable
-  pitchfork supervisor status > /dev/null 2>&1 || run 'Starting Pitchfork' pitchfork supervisor start
+  run 'Enabling Pitchfork at boot' "$pitchfork" boot enable
+  "$pitchfork" supervisor status > /dev/null 2>&1 || run 'Starting Pitchfork' "$pitchfork" supervisor start
   # Pitchfork writes its certificate authority shortly after it starts.
   run "Waiting for Pitchfork's certificate" timeout 10 bash -c "until [[ -f '$ca' ]]; do sleep 0.5; done"
-  if ! pitchfork proxy status | grep 'Trusted: yes' > /dev/null; then
-    root "Trusting Pitchfork's certificate" "$(mise which pitchfork)" proxy trust
+  if ! "$pitchfork" proxy status | grep 'Trusted: yes' > /dev/null; then
+    root "Trusting Pitchfork's certificate" "$pitchfork" proxy trust
   fi
   setup_caddy "$ca"
 }
@@ -263,7 +269,8 @@ main() {
   if [[ $INTERACTIVE == true ]]; then
     chezmoi --source "$DOTFILES_DIR" apply
   else
-    chezmoi --source "$DOTFILES_DIR" --no-tty --error-on-conflict apply
+    # With no input, this stops at a file you changed and names it.
+    chezmoi --source "$DOTFILES_DIR" --no-tty apply < /dev/null
   fi
   unset MISE_CONFIG_DIR
   ok Dotfiles applied
