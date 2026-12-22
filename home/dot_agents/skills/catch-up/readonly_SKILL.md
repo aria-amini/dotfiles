@@ -8,9 +8,10 @@ description: Get the user back into an old thread, either dropping work that is 
 Get the user back into flow on an old thread with little effort on their part,
 or clear it out if the work is no longer needed.
 
-"Catch up" allows closing this thread's own PRs and issues, rebasing with
-`--force-with-lease`, cleaning up what this task started, and settling the
-thread. Never merge, and never close a PR or issue this thread didn't open.
+"Catch up" allows, without asking, closing this thread's own PRs and issues,
+updating its branch with `modernize`, cleaning up what this task started, and
+settling the thread. Never merge a PR, and never close a PR or issue this
+thread didn't open.
 
 ## Is it still needed?
 
@@ -32,8 +33,9 @@ Drop only on clear evidence. When it's borderline, continue.
    for that PR to close.
 2. **Clean up** as AGENTS.md's Cleanup section says, but only what this task
    started, by its recorded handle (task ID, worktree, or a PID whose command
-   line you checked), never by port or name pattern. Leave shared data and the
-   user's uncommitted files alone and mention them. Unwatch any PR.
+   line you checked), never by port or name pattern. Leave shared data,
+   unpushed commits, and the user's uncommitted files alone and mention them.
+   Unwatch any PR.
 3. **Settle:** if every close and comment succeeded, settle the thread with
    `t3_thread_organize` in T3 Code as your last tool call, then post a short
    receipt. On any failure, report it and leave the thread unsettled.

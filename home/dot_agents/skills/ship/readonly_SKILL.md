@@ -38,8 +38,9 @@ tests are the proof: update baselines only for intended changes, and say which
 ones changed.
 
 Proof is not a permanent test. Commit a test only if it clears the repo's
-testing bar, and delete throwaway ones, so review rounds don't pile up tests.
-Record the proof in the PR's Verification section (see `file-pr`).
+testing bar (if it states none: the test catches a realistic regression that
+existing checks miss), and delete throwaway ones, so review rounds don't pile
+up tests. Record the proof in the PR's Verification section (see `file-pr`).
 
 ## Pushback
 
@@ -47,7 +48,8 @@ When the user pushes back on an open PR (disagrees, asks for changes, or
 questions the diff), first convert it to a draft (`gh pr ready --undo`) and
 prefix its title with `WIP:`, so nothing merges it mid-discussion. If it has
 already merged or closed, stop and say so. Once the change is resolved and
-pushed, undo both so CI and review run again.
+pushed, undo both so CI and review run again. If you answered or disagreed
+instead of making the change, leave both on until the user replies.
 
 ## Waiting in T3 Code
 
