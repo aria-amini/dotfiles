@@ -33,6 +33,14 @@ https://*.{{ .proxy.tld }} {
 	}
 }
 
+https://{{ .proxy.vault }} {
+	bind {env.CADDY_BIND}
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	reverse_proxy 127.0.0.1:8200
+}
+
 # The career-ops dashboard is a tool, not an app under test, so it gets a name
 # outside the dev wildcard, which refuses its dev name. Requests go through the
 # Pitchfork proxy as that dev host, so an idle dashboard still starts on the

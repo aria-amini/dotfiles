@@ -1,0 +1,18 @@
+# Installed to /etc/systemd/system by the setup's OpenBao step.
+[Unit]
+Description=Save an OpenBao snapshot
+After=openbao.service
+
+[Service]
+Type=oneshot
+User=openbao
+Group=openbao
+# A periodic token limited to snapshot-policy.hcl. Root-only file.
+LoadCredential=token:/etc/openbao/snapshot.token
+StateDirectory=openbao-snapshots
+StateDirectoryMode=0700
+ExecStart=/usr/local/lib/openbao/snapshot
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
