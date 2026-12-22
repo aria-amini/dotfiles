@@ -110,14 +110,29 @@ All true on the latest commit:
   `watch_pull_request` reports conflicts but not BEHIND, so check that yourself.
 
 Right before merging, fetch, check the gate again, and stop the worktree's
-services (see "Cleanup" in AGENTS.md). If base commits that landed after the
-last green run touch this PR's files, update the branch and wait for green
-again. Squash-merge, and never use `--admin` or another bypass.
+services (see "Cleanup"). If base commits that landed after the last green run
+touch this PR's files, merge the base in and wait for green again. Squash-merge,
+and never use `--admin` or another bypass.
 
 For a stack, `gh stack merge <pr> --yes --squash` merges every PR up to `<pr>`
 in one all-or-nothing step, so check the gate on each one, and stop if that
 range holds a PR this task was not asked to merge. It reads a bare number as a
 stack number first, so stop if `<pr>` is also a stack number.
+
+## Cleanup
+
+When work merges or is dropped:
+
+- Stop the worktree's services: `pitchfork stop dev`, plus
+  `vp run compose:down` if it has Docker services.
+- Copy out untracked files you still need. T3 Code removes its own worktrees;
+  remove `wt` ones (`wt remove`) and local branches you made.
+  `mise run repo-prune` clears merged ones in every repo.
+- Close a PR your task superseded, with a comment linking its replacement, and
+  delete its branch.
+- Tell the user about a PR of yours that can't merge, and offer to close it. A
+  stacked PR merged into a base other than the default branch never reached the
+  default branch; tell them that too.
 
 ## Asking and reporting
 

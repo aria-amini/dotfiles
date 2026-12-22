@@ -10,8 +10,11 @@ belong to the `ship` skill.
 
 ## Open it
 
-Check whether a PR for this branch already exists, and that the diff against
-the base branch matches the goal.
+Check whether a PR for this branch already exists. Rebase onto the base branch,
+and check that the diff against it matches the goal.
+
+Stacked PRs live in one `gh stack`. When you close or replace one, unstack or
+rebuild it in the same turn: GitHub won't move a closed PR's base.
 
 The title becomes the squash commit, so follow the repo's recent titles and say
 why the change matters:

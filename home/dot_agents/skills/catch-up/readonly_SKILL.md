@@ -31,7 +31,7 @@ Drop only on clear evidence. When it's borderline, continue.
 1. **Close** this thread's open PRs and the issues it opened, each with a
    one-line reason that links any PR replacing it. Leave a shared issue open
    for that PR to close.
-2. **Clean up** as AGENTS.md's Cleanup section says, but only what this task
+2. **Clean up** as `ship`'s Cleanup section says, but only what this task
    started, by its recorded handle (task ID, worktree, or a PID whose command
    line you checked), never by port or name pattern. Leave shared data,
    unpushed commits, and the user's uncommitted files alone and mention them.
