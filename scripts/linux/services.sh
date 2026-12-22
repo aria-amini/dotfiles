@@ -299,28 +299,16 @@ phase_t3() {
     return
   fi
   if [[ $SKIP_MANAGED_TOOLS == true ]]; then
-    run 'Installing T3 Code prerequisites' --live mise install node jq
+    run 'Installing T3 Code prerequisites' --live mise install jq
   fi
   detail 'T3 Code installs a systemd user service for pairing remote devices'
-  local node_bin_dir
-  node_bin_dir="$(dirname "$(mise -C "$DOTFILES_DIR" which node)")"
-  if [[ ! -x /usr/bin/g++ ]]; then
-    local manager
-    manager="$(host_package_manager)" || return $?
-    case "$manager" in
-    apt) run_task 'Installing build tools' --sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential ;;
-    pacman)
-      pacman_install 'Installing build tools' base-devel
-      ok 'Installing build tools'
-      ;;
-    esac
-  fi
   local fresh=false
   t3_service_installed || fresh=true
   # An unresolved active version means a broken service, so reinstall to repair it.
   if [[ $fresh == true || -z "$(setup_step_version t3)" ]]; then
-    run_task 'Installing T3 Code' env PATH="$node_bin_dir:/usr/bin:/bin" CC=/usr/bin/gcc CXX=/usr/bin/g++ \
-      NPM_CONFIG_CACHE="$HOME/.cache/npm-t3" "$node_bin_dir/npx" --yes "t3@$T3_VERSION" service install
+    # T3's installer writes the t3 command to ~/.local/bin.
+    T3CODE_VERSION="$T3_VERSION" run_script 'Downloading T3 Code' https://t3.codes/install.sh sh
+    run_task 'Installing the T3 Code service' "$HOME/.local/bin/t3" service install
   fi
   if [[ $fresh == true ]]; then
     NOTES+=($'Pair a device:\n  t3 pair --tailscale --tailscale-serve-port 8443\n  then scan the QR code')

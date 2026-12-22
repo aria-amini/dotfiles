@@ -10,3 +10,9 @@
 .config/mise/tasks/app/templates.json
 .config/mise/tasks/t3-update
 .config/nix/nix.conf
+{{- /* My old t3 script. T3 Code writes its own command to the same path, so
+     remove the file only while it is still the script. */ -}}
+{{- $t3 := joinPath .chezmoi.homeDir ".local/bin/t3" }}
+{{- if stat $t3 }}{{ if contains "cannot launch the active runtime" (include $t3) }}
+.local/bin/t3
+{{- end }}{{ end }}
