@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The chrome-devtools MCP server for Claude Code on the devbox (see
+# The chrome-devtools MCP server for Claude Code on the home server (see
 # ~/.claude.json).
 #
 # When the agent browser is running (a persistent, headful Chromium with its
@@ -36,7 +36,7 @@ fi
 chrome="$(printf '%s\n' "${builds[@]}" | sort -V | tail -n 1)"
 
 # Ubuntu blocks the user namespaces Chromium's sandbox needs, so run without it.
-# Close the browser after 10 idle minutes to free the VM's memory.
+# Close the browser after 10 idle minutes to free memory.
 exec npx -y chrome-devtools-mcp@latest \
   --headless \
   --isolated \

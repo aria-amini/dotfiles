@@ -4,3 +4,5 @@
 .agents/skills/file-pr/scripts
 .config/nvim/lua
 .config/nvim/lazy-lock.json
+.config/yazi/package.toml
+.markdownlint.json

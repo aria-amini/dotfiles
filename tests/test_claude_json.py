@@ -79,7 +79,7 @@ def check_mac_server(server: dict[str, object]) -> None:
     assert args[args.index("--idleTimeout") + 1] == "10m"
 
 
-def check_devbox_server(server: dict[str, object]) -> None:
+def check_home_server(server: dict[str, object]) -> None:
     assert str(server["command"]).endswith("chrome-devtools-mcp-headless")
     assert server["args"] == []
 
@@ -89,7 +89,7 @@ def check_devbox_server(server: dict[str, object]) -> None:
     [
         ("windows", check_windows_server),
         ("darwin", check_mac_server),
-        ("linux", check_devbox_server),
+        ("linux", check_home_server),
     ],
 )
 @pytest.mark.parametrize(

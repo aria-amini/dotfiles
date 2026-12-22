@@ -1,9 +1,8 @@
 {{- /* chezmoi:modify-template */ -}}
-{{- /* Windows, the Mac, and the devbox only (see .chezmoiignore). Claude Code
-     keeps sign-in and session state in this file and rewrites it while it
-     runs, so manage only the chrome-devtools MCP server and pass everything
-     else through. The browser skill explains how each machine's server
-     behaves. */ -}}
+{{- /* Claude Code keeps sign-in and session state in this file and rewrites it
+     while it runs, so manage only the chrome-devtools MCP server and pass
+     everything else through. The browser skill explains how each machine's
+     server behaves. */ -}}
 {{- $config := dict -}}
 {{- if trim .chezmoi.stdin -}}
 {{-   $config = .chezmoi.stdin | fromJson -}}

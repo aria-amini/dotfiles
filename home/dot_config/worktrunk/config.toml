@@ -1,4 +1,4 @@
-# Shared with T3 Code, whose worktrees folder setting is also ~/.worktrees.
+# T3 Code keeps its own worktrees in ~/.t3/worktrees.
 worktree-path = "~/.worktrees/{{ repo }}/{{ branch | sanitize_hash }}"
 
 [post-start]

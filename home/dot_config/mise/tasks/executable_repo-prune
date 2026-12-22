@@ -10,7 +10,7 @@
 # folder was deleted, which happens when T3 removes a worktree while its dev server runs.
 set -uo pipefail
 
-roots=("$HOME/apps" "$HOME/tools" "$HOME/toolkit" "$HOME/.local/share/chezmoi")
+roots=("$HOME/apps" "$HOME/.local/share/chezmoi")
 failed=0
 
 for root in "${roots[@]}"; do

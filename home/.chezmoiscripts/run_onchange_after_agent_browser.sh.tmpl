@@ -1,4 +1,4 @@
-{{ if eq (includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default ""))) "linux" -}}
+{{ if eq .chezmoi.os "linux" -}}
 #!/usr/bin/env bash
 # Install noVNC's web client for the agent browser viewer and start the agent
 # browser (see ~/.config/systemd/user/agent-browser.target). Changing the
