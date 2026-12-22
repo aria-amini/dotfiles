@@ -89,24 +89,6 @@ gr() {
   cd "$root"
 }
 
-nvim()
-{
-    local nvim_new_dir_file="${XDG_CACHE_HOME:-$HOME/.cache}/nvim/newdir"
-    mkdir -p "$(dirname "$nvim_new_dir_file")"
-    rm -f "$nvim_new_dir_file"
-
-    NVIM_NEW_DIR_FILE="$nvim_new_dir_file" command nvim "$@"
-
-    if [ -f "$nvim_new_dir_file" ]; then
-            local nvim_new_dir="$(cat "$nvim_new_dir_file")"
-            rm -f "$nvim_new_dir_file" > /dev/null
-
-            if [ -n "$nvim_new_dir" ] && [ -d "$nvim_new_dir" ]; then
-                    cd "$nvim_new_dir"
-            fi
-    fi
-}
-
 alias vim='nvim'
 
 function y() {

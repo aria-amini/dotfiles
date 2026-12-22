@@ -62,18 +62,6 @@ vim.api.nvim_create_autocmd('TextYankPost', {
   callback = function() vim.hl.on_yank() end,
 })
 
-vim.api.nvim_create_autocmd('VimLeavePre', {
-  desc = 'Write final cwd for the shell wrapper',
-  group = vim.api.nvim_create_augroup('shell-cwd-on-exit', { clear = true }),
-  callback = function()
-    local new_dir_file = vim.env.NVIM_NEW_DIR_FILE
-    if not new_dir_file or new_dir_file == '' then return end
-
-    vim.fn.mkdir(vim.fn.fnamemodify(new_dir_file, ':h'), 'p')
-    vim.fn.writefile({ vim.fn.getcwd() }, new_dir_file)
-  end,
-})
-
 vim.api.nvim_create_autocmd({ 'FocusGained', 'BufEnter' }, {
   desc = 'Reload buffers changed outside of Neovim',
   group = vim.api.nvim_create_augroup('auto-checktime', { clear = true }),
@@ -101,40 +89,6 @@ end
 ---@type vim.Option
 local rtp = vim.opt.rtp
 rtp:prepend(lazypath)
-
-local function lazygit()
-  local new_dir_file = vim.fn.stdpath 'cache' .. '/lazygit-new-dir'
-  vim.fn.delete(new_dir_file)
-
-  Snacks.lazygit {
-    env = { LAZYGIT_NEW_DIR_FILE = new_dir_file },
-    win = {
-      on_buf = function(self)
-        vim.api.nvim_create_autocmd('TermClose', {
-          buffer = self.buf,
-          once = true,
-          callback = function()
-            vim.schedule(function()
-              if vim.fn.filereadable(new_dir_file) ~= 1 then return end
-
-              local new_dir = vim.trim(table.concat(vim.fn.readfile(new_dir_file), '\n'))
-              vim.fn.delete(new_dir_file)
-
-              if new_dir ~= '' and vim.fn.isdirectory(new_dir) == 1 and new_dir ~= vim.fn.getcwd() then
-                vim.api.nvim_set_current_dir(new_dir)
-                if vim.env.NVIM_NEW_DIR_FILE and vim.env.NVIM_NEW_DIR_FILE ~= '' then
-                  vim.fn.mkdir(vim.fn.fnamemodify(vim.env.NVIM_NEW_DIR_FILE, ':h'), 'p')
-                  vim.fn.writefile({ new_dir }, vim.env.NVIM_NEW_DIR_FILE)
-                end
-                Snacks.notify.info('Changed directory to ' .. new_dir, { title = 'lazygit' })
-              end
-            end)
-          end,
-        })
-      end,
-    },
-  }
-end
 
 require('lazy').setup({
   -- Editor
@@ -249,8 +203,7 @@ require('lazy').setup({
 
       spec = {
         { '<leader>s', group = '[S]earch', mode = { 'n', 'v' } },
-        { '<leader>t', group = '[T]oggle' },
-        { '<leader>h', group = 'Git [H]unk', mode = { 'n', 'v' } },
+        { '<leader>h', group = 'Git [H]unk' },
       },
     },
   },
@@ -286,7 +239,6 @@ require('lazy').setup({
           vim.keymap.set(mode, l, r, opts)
         end
 
-        -- Navigation
         map('n', ']c', function()
           if vim.wo.diff then
             vim.cmd.normal { ']c', bang = true }
@@ -303,21 +255,7 @@ require('lazy').setup({
           end
         end, { desc = 'Jump to previous git [c]hange' })
 
-        -- Actions
-        map('v', '<leader>hs', function() gitsigns.stage_hunk { vim.fn.line '.', vim.fn.line 'v' } end, { desc = 'git [s]tage hunk' })
-        map('v', '<leader>hr', function() gitsigns.reset_hunk { vim.fn.line '.', vim.fn.line 'v' } end, { desc = 'git [r]eset hunk' })
-        map('n', '<leader>hs', gitsigns.stage_hunk, { desc = 'git [s]tage hunk' })
-        map('n', '<leader>hr', gitsigns.reset_hunk, { desc = 'git [r]eset hunk' })
-        map('n', '<leader>hS', gitsigns.stage_buffer, { desc = 'git [S]tage buffer' })
-        map('n', '<leader>hu', gitsigns.stage_hunk, { desc = 'git [u]ndo stage hunk' })
-        map('n', '<leader>hR', gitsigns.reset_buffer, { desc = 'git [R]eset buffer' })
         map('n', '<leader>hp', gitsigns.preview_hunk, { desc = 'git [p]review hunk' })
-        map('n', '<leader>hb', gitsigns.blame_line, { desc = 'git [b]lame line' })
-        map('n', '<leader>hd', gitsigns.diffthis, { desc = 'git [d]iff against index' })
-        map('n', '<leader>hD', function() gitsigns.diffthis '@' end, { desc = 'git [D]iff against last commit' })
-        -- Toggles
-        map('n', '<leader>tb', gitsigns.toggle_current_line_blame, { desc = '[T]oggle git show [b]lame line' })
-        map('n', '<leader>tD', gitsigns.preview_hunk_inline, { desc = '[T]oggle git show [D]eleted' })
       end,
     },
   },
@@ -388,15 +326,6 @@ require('lazy').setup({
       scope = { enabled = true },
       scroll = { enabled = true },
       statuscolumn = { enabled = true },
-      styles = {
-        notification = {
-          -- wo = { wrap = true } -- Wrap notifications
-        },
-        lazygit = {
-          height = 0,
-          width = 0,
-        },
-      },
       dashboard = {
         enabled = true,
         preset = {
@@ -486,7 +415,6 @@ require('lazy').setup({
       { '<leader>bd', function() Snacks.bufdelete() end, desc = 'Delete Buffer' },
       { '<leader>cR', function() Snacks.rename.rename_file() end, desc = 'Rename File' },
       { '<leader>gB', function() Snacks.gitbrowse() end, desc = 'Git Browse', mode = { 'n', 'v' } },
-      { '<leader>gg', lazygit, desc = 'Lazygit' },
       { '<leader>un', function() Snacks.notifier.hide() end, desc = 'Dismiss All Notifications' },
       { '<c-/>', function() Snacks.terminal() end, desc = 'Toggle Terminal' },
       { '<c-_>', function() Snacks.terminal() end, desc = 'which_key_ignore' },
@@ -513,18 +441,6 @@ require('lazy').setup({
       vim.api.nvim_create_autocmd('User', {
         pattern = 'VeryLazy',
         callback = function()
-          -- Setup some globals for debugging (lazy-loaded)
-          _G.dd = function(...) Snacks.debug.inspect(...) end
-          _G.bt = function() Snacks.debug.backtrace() end
-
-          -- Override print to use snacks for `:=` command
-          if vim.fn.has 'nvim-0.11' == 1 then
-            vim._print = function(_, ...) dd(...) end
-          else
-            vim.print = _G.dd
-          end
-
-          -- Create some toggle mappings
           Snacks.toggle.option('spell', { name = 'Spelling' }):map '<leader>us'
           Snacks.toggle.option('wrap', { name = 'Wrap' }):map '<leader>uw'
           Snacks.toggle.option('relativenumber', { name = 'Relative Number' }):map '<leader>uL'
