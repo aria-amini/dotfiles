@@ -57,7 +57,7 @@ item stays disputed after two replies or the budget ends, show both sides in a
 few lines and let the user decide.
 
 Report the rounds, the model, what the reviewer changed, the diff size before
-and after, and what you declined and why. If the change is on a PR, add this
-line to the end of its description:
+and after, and what you declined and why. If the change is on a PR and the
+verdict was `APPROVE`, add this line to the end of its description:
 
 `Reviewed with review-loop: <N> rounds with <model>. Reviewer verdict: approved`
