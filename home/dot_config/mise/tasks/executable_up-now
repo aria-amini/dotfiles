@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Upgrade tools now, ignoring minimum_release_age (mise run up-now claude)"
+#
+# mise run up-now claude     upgrade one tool to its newest release, even one out today
+# mise run up-now            upgrade every tool that way
+#
+# minimum_release_age in config.toml holds back releases younger than a day. This skips
+# that wait for one run, for when a release is needed right away.
+set -euo pipefail
+exec mise upgrade --minimum-release-age 0 "$@"
