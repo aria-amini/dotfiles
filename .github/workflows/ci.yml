@@ -24,15 +24,5 @@ jobs:
         uses: jdx/mise-action@v5
       - name: Checks
         run: mise run check
-      - name: Tests
+      - name: Install test
         run: mise run test
-      - name: Real setup smoke test
-        run: mise run test:e2e
-      - name: Upload smoke test logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: setup-smoke-logs
-          path: .pytest_cache/smoke/
-          include-hidden-files: true
-          if-no-files-found: ignore

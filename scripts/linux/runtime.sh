@@ -158,7 +158,7 @@ pacman_install() {
 }
 
 pacman_databases_present() {
-  compgen -G "$HOST_PACMAN_SYNC_DIR/core.db" > /dev/null
+  [[ -e /var/lib/pacman/sync/core.db ]]
 }
 
 run_task() {

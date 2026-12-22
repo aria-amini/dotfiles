@@ -19,7 +19,7 @@ docker_installed() {
 # Ubuntu derivatives report their own codename; Docker publishes the Ubuntu base codename.
 ubuntu_codename() (
   # shellcheck source=/dev/null
-  . "$HOST_OS_RELEASE"
+  . /etc/os-release
   [[ ${ID:-} == ubuntu || ${ID_LIKE:-} == *ubuntu* ]] || die "Docker setup supports Ubuntu only (found ${ID:-unknown})"
   printf '%s' "${UBUNTU_CODENAME:-$VERSION_CODENAME}"
 )
