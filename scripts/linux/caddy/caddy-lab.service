@@ -1,6 +1,6 @@
 # Installed to /etc/systemd/system by the setup's Pitchfork step.
 [Unit]
-Description=Caddy: HTTPS on the tailnet for the dev, jobs, and vault sites
+Description=Caddy: HTTPS on the tailnet for the dev and jobs sites
 After=network-online.target tailscaled.service
 Wants=network-online.target
 

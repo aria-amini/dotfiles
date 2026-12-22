@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Optional step catalog. Add a step here and define its label, probes, and phase below.
-SETUP_STEPS=(docker tailscale pitchfork openbao t3)
+SETUP_STEPS=(docker tailscale pitchfork t3)
 T3_VERSION=0.1.7
 
 setup_step_valid() {
@@ -37,11 +37,9 @@ docker_ready() {
   ! host_has_systemd || systemctl is-enabled --quiet docker
 }
 
-# An explicit --with request replaces the defaults for services. OpenBao, for
-# the home server only, is never a default.
+# An explicit --with request replaces the defaults for services.
 setup_step_default_selected() {
   local step="$1" requested="${2:-}"
-  [[ $step != openbao ]] || [[ ,$requested, == *,openbao,* ]] || return 1
   [[ $step != mise_tools && -n $requested ]] || return 0
   [[ ,$requested, == *,"$step",* ]]
 }
@@ -69,7 +67,6 @@ setup_step_label() {
   docker) printf 'Docker' ;;
   tailscale) printf 'Tailscale' ;;
   pitchfork) printf 'Pitchfork' ;;
-  openbao) printf 'OpenBao' ;;
   t3) printf 'T3 Code' ;;
   esac
 }
@@ -79,7 +76,6 @@ setup_step_installed() {
   docker) docker_ready ;;
   tailscale) tailscale_ready ;;
   pitchfork) [[ -n "$(setup_step_version pitchfork)" ]] ;;
-  openbao) systemctl is-enabled --quiet openbao 2> /dev/null ;;
   t3) t3_service_installed ;;
   *) return 1 ;;
   esac
@@ -92,7 +88,6 @@ setup_step_version() {
   docker) probe=(docker --version); field=2 ;;
   tailscale) probe=(tailscale version); field=0 ;;
   pitchfork) probe=(pitchfork --version) ;;
-  openbao) probe=(pacman -Q openbao) ;;
   t3)
     if [[ -f "$HOME/.t3/runtime/service-state.json" ]]; then
       probe=(jq -er '.activeVersion // empty' "$HOME/.t3/runtime/service-state.json")
@@ -275,39 +270,6 @@ build_caddy_cf() {
   run 'Recording the Caddy build' --sudo install -m 0644 "$build/stamp" "$CADDY_LAB_LIB/stamp" || return $?
   rm -rf -- "$build"
   ok 'Caddy' 'built from source'
-}
-
-# OpenBao runs as the Arch package's openbao system service, so agents reach it
-# only through its API, where approvals apply. It starts sealed after every
-# boot; unseal it with the key kept off this machine.
-OPENBAO_SOURCE_DIR=scripts/linux/openbao
-
-phase_openbao() {
-  if ! host_has_systemd; then
-    detail 'no systemd; skipping OpenBao'
-    return
-  fi
-  local manager source="$DOTFILES_DIR/$OPENBAO_SOURCE_DIR" staging
-  manager="$(host_package_manager)" || return $?
-  if [[ $manager != pacman ]]; then
-    detail 'OpenBao setup supports Arch only'
-    return
-  fi
-  pacman_install 'Installing OpenBao' openbao
-  show_version OpenBao 1 pacman -Q openbao
-  staging="$(mktemp -d "${TMPDIR:-/tmp}/openbao-XXXXXX")"
-  chezmoi execute-template --source "$DOTFILES_DIR/home" \
-    < "$source/openbao.hcl.tmpl" > "$staging/openbao.hcl" || return $?
-  run_task 'Installing the OpenBao config' --sudo install -m 0640 -o root -g openbao "$staging/openbao.hcl" /etc/openbao/openbao.hcl
-  rm -rf -- "$staging"
-  run_task 'Installing the OpenBao helpers' --sudo install -D -m 0755 -t /usr/local/lib/openbao "$source/snapshot" "$source/with-root"
-  run_task 'Installing the snapshot service' --sudo install -m 0644 "$source/openbao-snapshot.service" "$source/openbao-snapshot.timer" /etc/systemd/system/
-  run_task 'Reloading systemd' --sudo systemctl daemon-reload
-  run_task 'Enabling OpenBao' --sudo systemctl enable --now openbao openbao-snapshot.timer
-  NOTES+=("OpenBao starts sealed after each boot: unseal it at https://$(chezmoi execute-template --source "$DOTFILES_DIR/home" '{{ .proxy.vault }}')/ui/ with the key from Bitwarden")
-  if ! root_plain test -s /etc/openbao/snapshot.token; then
-    NOTES+=("OpenBao backups need a token: see $OPENBAO_SOURCE_DIR/README.md")
-  fi
 }
 
 setup_t3_browser() {
