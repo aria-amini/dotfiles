@@ -79,427 +79,363 @@ vim.api.nvim_create_autocmd('ColorScheme', {
 vim.o.background = 'dark'
 vim.cmd.colorscheme 'catppuccin'
 
-local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
-if not (vim.uv or vim.loop).fs_stat(lazypath) then
-  local lazyrepo = 'https://github.com/folke/lazy.nvim.git'
-  local out = vim.fn.system { 'git', 'clone', '--filter=blob:none', '--branch=stable', lazyrepo, lazypath }
-  if vim.v.shell_error ~= 0 then error('Error cloning lazy.nvim:\n' .. out) end
-end
+-- Plugins. To update them, run `:lua vim.pack.update()`, then `:w` to accept.
+vim.api.nvim_create_autocmd('PackChanged', {
+  desc = 'Update the syntax parsers along with nvim-treesitter',
+  group = vim.api.nvim_create_augroup('treesitter-update', { clear = true }),
+  callback = function(ev)
+    if ev.data.spec.name ~= 'nvim-treesitter' or ev.data.kind ~= 'update' then return end
+    if not ev.data.active then vim.cmd.packadd 'nvim-treesitter' end
+    vim.cmd 'TSUpdate'
+  end,
+})
 
----@type vim.Option
-local rtp = vim.opt.rtp
-rtp:prepend(lazypath)
+-- chezmoi.vim and yazi.nvim need these set before they load.
+vim.g['chezmoi#use_tmp_buffer'] = true
+local ok, out = pcall(vim.fn.system, { 'chezmoi', 'source-path' })
+if ok and vim.v.shell_error == 0 and out ~= '' then vim.g['chezmoi#source_dir_path'] = vim.fn.trim(out) end
+vim.g.loaded_netrwPlugin = 1
 
-require('lazy').setup({
-  -- Editor
-  { -- Treat chezmoi source files as their resolved targets, with template syntax on top
-    'alker0/chezmoi.vim',
-    lazy = false,
-    init = function()
-      vim.g['chezmoi#use_tmp_buffer'] = true
-      local ok, out = pcall(vim.fn.system, { 'chezmoi', 'source-path' })
-      if ok and vim.v.shell_error == 0 and out ~= '' then vim.g['chezmoi#source_dir_path'] = vim.fn.trim(out) end
-    end,
-    config = function()
-      -- This repo's worktrees, from wt and from T3 Code.
-      local pattern = {}
-      for _, root in ipairs { '~/.worktrees/chezmoi', '~/.t3/worktrees/chezmoi' } do
-        local worktrees = vim.fn.expand(root) .. '/*'
-        vim.list_extend(pattern, { worktrees .. '/*', worktrees .. '/*/*', worktrees .. '/*/**' })
-      end
-      vim.api.nvim_create_autocmd({ 'BufRead', 'BufNewFile' }, {
-        pattern = pattern,
-        callback = function() vim.fn['chezmoi#filetype#handle_chezmoi_filetype']() end,
-      })
-    end,
+local function gh(repo) return 'https://github.com/' .. repo end
+vim.pack.add({
+  gh 'folke/snacks.nvim',
+  gh 'nvim-mini/mini.icons',
+  gh 'alker0/chezmoi.vim',
+  gh 'NMAC427/guess-indent.nvim',
+  gh 'chrisgrieser/nvim-origami',
+  gh 'nvim-lua/plenary.nvim', -- for yazi.nvim
+  { src = gh 'mikavilpas/yazi.nvim', version = vim.version.range '*' },
+  gh 'folke/which-key.nvim',
+  gh 'MeanderingProgrammer/render-markdown.nvim',
+  gh 'sphamba/smear-cursor.nvim',
+  gh 'lewis6991/gitsigns.nvim',
+  gh 'stevearc/conform.nvim',
+  gh 'nvim-treesitter/nvim-treesitter',
+}, { confirm = false })
+
+local function map(lhs, rhs, desc, mode) vim.keymap.set(mode or 'n', lhs, rhs, { desc = desc }) end
+
+-- Pickers, dashboard, and terminal windows
+require('snacks').setup {
+  bigfile = { enabled = true },
+  indent = { enabled = true },
+  input = { enabled = true },
+  notifier = {
+    enabled = true,
+    timeout = 3000,
   },
-  { 'nvim-mini/mini.icons', opts = {} },
-  { 'NMAC427/guess-indent.nvim', opts = {} },
-  {
-    'chrisgrieser/nvim-origami',
-    event = 'VeryLazy',
-    opts = {},
-    init = function()
-      vim.opt.foldlevel = 99
-      vim.opt.foldlevelstart = 99
-
-      -- origami's own autoFold needs a language server.
-      vim.api.nvim_create_autocmd('BufReadPost', {
-        desc = 'Fold imports when a file opens',
-        group = vim.api.nvim_create_augroup('autofold-imports', { clear = true }),
-        callback = function(ev)
-          vim.defer_fn(function()
-            local win = vim.fn.bufwinid(ev.buf)
-            if win == -1 or vim.wo[win].foldmethod ~= 'expr' then return end
-            vim.api.nvim_win_call(win, function()
-              for lnum = 1, vim.fn.line '$' do
-                local import = vim.fn.getline(lnum):find '^import%s' or vim.fn.getline(lnum):find '^from%s'
-                if import and vim.fn.foldlevel(lnum) > 0 and vim.fn.foldclosed(lnum) == -1 then vim.cmd(lnum .. 'foldclose') end
-              end
-            end)
-          end, 200)
-        end,
-      })
-    end,
+  picker = {
+    enabled = true,
+    sources = { files = { hidden = true }, grep = { hidden = true } },
   },
-  {
-    'mikavilpas/yazi.nvim',
-    version = '*',
-    event = 'VeryLazy',
-    dependencies = {
-      { 'nvim-lua/plenary.nvim', lazy = true },
-    },
-    keys = {
-      {
-        '-',
-        mode = { 'n', 'v' },
-        function()
-          if vim.bo.modified then
-            local choice = vim.fn.confirm(
-              'Save changes to ' .. vim.fn.expand('%:.') .. '?',
-              '&Save\n&Discard\n&Cancel',
-              1
-            )
-            if choice == 3 then return end
-            if choice == 1 then vim.cmd.write() end
-          end
-          vim.cmd.Yazi()
-        end,
-        desc = 'Open yazi at the current file',
-      },
-      {
-        '_',
-        '<cmd>Yazi cwd<cr>',
-        desc = "Open the file manager in nvim's working directory",
-      },
-      {
-        '<C-+>',
-        '<cmd>Yazi toggle<cr>',
-        desc = 'Resume the last yazi session',
+  quickfile = { enabled = true },
+  scope = { enabled = true },
+  scroll = { enabled = true },
+  statuscolumn = { enabled = true },
+  dashboard = {
+    enabled = true,
+    preset = {
+      keys = {
+        { icon = ' ', key = 'f', desc = 'Find File', action = function() Snacks.picker.files { cwd = Snacks.git.get_root() } end },
+        { icon = ' ', key = 'F', desc = 'Find File (cwd)', action = function() Snacks.picker.files() end },
+        { icon = ' ', key = 'n', desc = 'New File', action = ':ene | startinsert' },
+        { icon = ' ', key = 'g', desc = 'Find Text', action = function() Snacks.picker.grep { cwd = Snacks.git.get_root() } end },
+        { icon = ' ', key = 'r', desc = 'Recent Files', action = ':lua Snacks.dashboard.pick("oldfiles")' },
+        { icon = ' ', key = 'c', desc = 'Config', action = ':lua Snacks.dashboard.pick("files", {cwd = vim.fn.stdpath("config")})' },
+        { icon = ' ', key = 'q', desc = 'Quit', action = ':qa' },
       },
     },
-    opts = {
-      floating_window_scaling_factor = 1,
-      open_for_directories = true,
-      change_neovim_cwd_on_close = true,
-      keymaps = {
-        show_help = '<f1>',
-      },
-      hooks = {
-        yazi_closed_successfully = function()
-          local ok, dashboard = pcall(require, 'snacks.dashboard')
-          if ok then dashboard.update() end
-        end,
-      },
-    },
-    init = function() vim.g.loaded_netrwPlugin = 1 end,
-  },
-  { -- Useful plugin to show you pending keybinds.
-    'folke/which-key.nvim',
-    event = 'VimEnter',
-    opts = {
-      delay = 0,
-      icons = { mappings = vim.g.have_nerd_font },
-
-      spec = {
-        { '<leader>s', group = '[S]earch', mode = { 'n', 'v' } },
-        { '<leader>h', group = 'Git [H]unk' },
-      },
-    },
-  },
-
-  {
-    'MeanderingProgrammer/render-markdown.nvim',
-    dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-mini/mini.icons' },
-    opts = {},
-  },
-  {
-    'sphamba/smear-cursor.nvim',
-    opts = {},
-  },
-
-  -- Git
-  { -- Adds git related signs to the gutter, as well as utilities for managing changes
-    'lewis6991/gitsigns.nvim',
-    opts = {
-      signs = {
-        add = { text = '+' },
-        change = { text = '~' },
-        delete = { text = '_' },
-        topdelete = { text = '‾' },
-        changedelete = { text = '~' },
-      },
-
-      on_attach = function(bufnr)
-        local gitsigns = require 'gitsigns'
-
-        local function map(mode, l, r, opts)
-          opts = opts or {}
-          opts.buffer = bufnr
-          vim.keymap.set(mode, l, r, opts)
-        end
-
-        map('n', ']c', function()
-          if vim.wo.diff then
-            vim.cmd.normal { ']c', bang = true }
-          else
-            gitsigns.nav_hunk 'next'
-          end
-        end, { desc = 'Jump to next git [c]hange' })
-
-        map('n', '[c', function()
-          if vim.wo.diff then
-            vim.cmd.normal { '[c', bang = true }
-          else
-            gitsigns.nav_hunk 'prev'
-          end
-        end, { desc = 'Jump to previous git [c]hange' })
-
-        map('n', '<leader>hp', gitsigns.preview_hunk, { desc = 'git [p]review hunk' })
+    sections = {
+      { section = 'header' },
+      function()
+        return {
+          text = { { vim.fn.fnamemodify(vim.fn.getcwd(), ':~'), hl = 'SnacksDashboardDesc' } },
+          align = 'center',
+          padding = 1,
+        }
       end,
+      { section = 'keys', gap = 1, padding = 1 },
     },
   },
+}
 
-  -- Formatting
+vim.api.nvim_create_autocmd('DirChanged', {
+  desc = 'Refresh snacks dashboard on cwd change',
+  callback = function()
+    local ok, dashboard = pcall(require, 'snacks.dashboard')
+    if ok then dashboard.update() end
+  end,
+})
 
-  {
-    'stevearc/conform.nvim',
-    event = { 'BufWritePre' },
-    cmd = { 'ConformInfo' },
-    keys = {
-      {
-        '<leader>F',
-        function() require('conform').format { async = true } end,
-        mode = '',
-        desc = '[F]ormat buffer',
+-- Top Pickers & Explorer
+map('<leader><space>', function() Snacks.picker.smart() end, 'Smart Find Files')
+map('<leader>,', function() Snacks.picker.buffers() end, 'Buffers')
+map('<leader>/', function() Snacks.picker.grep { cwd = Snacks.git.get_root() } end, 'Grep')
+map('<leader>:', function() Snacks.picker.command_history() end, 'Command History')
+
+-- find
+map('<leader>fb', function() Snacks.picker.buffers() end, 'Buffers')
+map('<leader>fc', function() Snacks.picker.files { cwd = vim.fn.stdpath 'config' } end, 'Find Config File')
+map('<leader>fF', function() Snacks.picker.files() end, 'Find Files (cwd)')
+map('<leader>ff', function() Snacks.picker.files { cwd = Snacks.git.get_root() } end, 'Find Files')
+map('<leader>fp', function() Snacks.picker.projects() end, 'Projects')
+map('<leader>fr', function() Snacks.picker.recent() end, 'Recent')
+
+-- git
+map('<leader>gb', function() Snacks.picker.git_branches() end, 'Git Branches')
+map('<leader>gl', function() Snacks.picker.git_log() end, 'Git Log')
+map('<leader>gL', function() Snacks.picker.git_log_line() end, 'Git Log Line')
+map('<leader>gs', function() Snacks.picker.git_status() end, 'Git Status')
+map('<leader>gS', function() Snacks.picker.git_stash() end, 'Git Stash')
+map('<leader>gd', function() Snacks.picker.git_diff() end, 'Git Diff (Hunks)')
+map('<leader>gf', function() Snacks.picker.git_log_file() end, 'Git Log File')
+
+-- gh
+map('<leader>gi', function() Snacks.picker.gh_issue() end, 'GitHub Issues (open)')
+map('<leader>gI', function() Snacks.picker.gh_issue { state = 'all' } end, 'GitHub Issues (all)')
+map('<leader>gp', function() Snacks.picker.gh_pr() end, 'GitHub Pull Requests (open)')
+map('<leader>gP', function() Snacks.picker.gh_pr { state = 'all' } end, 'GitHub Pull Requests (all)')
+
+-- Grep
+map('<leader>sB', function() Snacks.picker.grep_buffers() end, 'Grep Open Buffers')
+map('<leader>sg', function() Snacks.picker.grep() end, 'Grep')
+map('<leader>sw', function() Snacks.picker.grep_word() end, 'Visual selection or word', { 'n', 'x' })
+
+-- search
+map('<leader>s"', function() Snacks.picker.registers() end, 'Registers')
+map('<leader>s/', function() Snacks.picker.search_history() end, 'Search History')
+map('<leader>sa', function() Snacks.picker.autocmds() end, 'Autocmds')
+map('<leader>sb', function() Snacks.picker.lines() end, 'Buffer Lines')
+map('<leader>sc', function() Snacks.picker.command_history() end, 'Command History')
+map('<leader>sC', function() Snacks.picker.commands() end, 'Commands')
+map('<leader>sh', function() Snacks.picker.help() end, 'Help Pages')
+map('<leader>sH', function() Snacks.picker.highlights() end, 'Highlights')
+map('<leader>si', function() Snacks.picker.icons() end, 'Icons')
+map('<leader>sj', function() Snacks.picker.jumps() end, 'Jumps')
+map('<leader>sk', function() Snacks.picker.keymaps() end, 'Keymaps')
+map('<leader>sl', function() Snacks.picker.loclist() end, 'Location List')
+map('<leader>sm', function() Snacks.picker.marks() end, 'Marks')
+map('<leader>sM', function() Snacks.picker.man() end, 'Man Pages')
+map('<leader>sq', function() Snacks.picker.qflist() end, 'Quickfix List')
+map('<leader>sR', function() Snacks.picker.resume() end, 'Resume')
+map('<leader>su', function() Snacks.picker.undo() end, 'Undo History')
+map('<leader>uC', function() Snacks.picker.colorschemes() end, 'Colorschemes')
+
+-- Other
+map('<leader>z', function() Snacks.zen() end, 'Toggle Zen Mode')
+map('<leader>Z', function() Snacks.zen.zoom() end, 'Toggle Zoom')
+map('<leader>.', function() Snacks.scratch() end, 'Toggle Scratch Buffer')
+map('<leader>S', function() Snacks.scratch.select() end, 'Select Scratch Buffer')
+map('<leader>n', function() Snacks.notifier.show_history() end, 'Notification History')
+map('<leader>bd', function() Snacks.bufdelete() end, 'Delete Buffer')
+map('<leader>cR', function() Snacks.rename.rename_file() end, 'Rename File')
+map('<leader>gB', function() Snacks.gitbrowse() end, 'Git Browse', { 'n', 'v' })
+map('<leader>un', function() Snacks.notifier.hide() end, 'Dismiss All Notifications')
+map('<c-/>', function() Snacks.terminal() end, 'Toggle Terminal')
+map('<c-_>', function() Snacks.terminal() end, 'which_key_ignore')
+map(
+  '<leader>N',
+  function()
+    Snacks.win {
+      file = vim.api.nvim_get_runtime_file('doc/news.txt', false)[1],
+      width = 0.6,
+      height = 0.6,
+      wo = {
+        spell = false,
+        wrap = false,
+        signcolumn = 'yes',
+        statuscolumn = ' ',
+        conceallevel = 3,
       },
-    },
-    opts = {
-      notify_on_error = false,
-      format_on_save = { timeout_ms = 2000 },
-      formatters = {
-        -- The project's own formatter, with the settings in its vite.config.ts.
-        vite_plus = {
-          command = 'vp',
-          args = { 'fmt', '--stdin-filepath', '$FILENAME' },
-          cwd = function(_, ctx) return vim.fs.root(ctx.filename, 'vite.config.ts') end,
-          require_cwd = true,
-        },
-      },
-      formatters_by_ft = {
-        css = { 'vite_plus' },
-        html = { 'vite_plus' },
-        javascript = { 'vite_plus' },
-        javascriptreact = { 'vite_plus' },
-        json = { 'vite_plus' },
-        jsonc = { 'vite_plus' },
-        lua = { 'stylua' },
-        markdown = { 'oxfmt' },
-        python = { 'ruff_organize_imports', 'ruff_format' },
-        toml = { 'vite_plus' },
-        typescript = { 'vite_plus' },
-        typescriptreact = { 'vite_plus' },
-        yaml = { 'oxfmt' },
-      },
-    },
+    }
+  end,
+  'Neovim News'
+)
+
+-- Toggles
+Snacks.toggle.option('spell', { name = 'Spelling' }):map '<leader>us'
+Snacks.toggle.option('wrap', { name = 'Wrap' }):map '<leader>uw'
+Snacks.toggle.option('relativenumber', { name = 'Relative Number' }):map '<leader>uL'
+Snacks.toggle.line_number():map '<leader>ul'
+Snacks.toggle.option('conceallevel', { off = 0, on = vim.o.conceallevel > 0 and vim.o.conceallevel or 2 }):map '<leader>uc'
+Snacks.toggle.treesitter():map '<leader>uT'
+Snacks.toggle.option('background', { off = 'light', on = 'dark', name = 'Dark Background' }):map '<leader>ub'
+Snacks.toggle.indent():map '<leader>ug'
+Snacks.toggle.dim():map '<leader>uD'
+
+-- Editor
+require('mini.icons').setup {}
+require('guess-indent').setup {}
+require('smear_cursor').setup {}
+require('render-markdown').setup {}
+require('which-key').setup {
+  delay = 0,
+  icons = { mappings = vim.g.have_nerd_font },
+
+  spec = {
+    { '<leader>s', group = '[S]earch', mode = { 'n', 'v' } },
+    { '<leader>h', group = 'Git [H]unk' },
   },
+}
 
-  -- Pickers, dashboard, and terminal windows
-  {
-    'folke/snacks.nvim',
-    priority = 1000,
-    lazy = false,
-    ---@type snacks.Config
-    opts = {
-      bigfile = { enabled = true },
-      indent = { enabled = true },
-      input = { enabled = true },
-      notifier = {
-        enabled = true,
-        timeout = 3000,
-      },
-      picker = {
-        enabled = true,
-        sources = { files = { hidden = true }, grep = { hidden = true } },
-      },
-      quickfile = { enabled = true },
-      scope = { enabled = true },
-      scroll = { enabled = true },
-      statuscolumn = { enabled = true },
-      dashboard = {
-        enabled = true,
-        preset = {
-          keys = {
-            { icon = ' ', key = 'f', desc = 'Find File', action = function() Snacks.picker.files { cwd = Snacks.git.get_root() } end },
-            { icon = ' ', key = 'F', desc = 'Find File (cwd)', action = function() Snacks.picker.files() end },
-            { icon = ' ', key = 'n', desc = 'New File', action = ':ene | startinsert' },
-            { icon = ' ', key = 'g', desc = 'Find Text', action = function() Snacks.picker.grep { cwd = Snacks.git.get_root() } end },
-            { icon = ' ', key = 'r', desc = 'Recent Files', action = ':lua Snacks.dashboard.pick("oldfiles")' },
-            { icon = ' ', key = 'c', desc = 'Config', action = ':lua Snacks.dashboard.pick("files", {cwd = vim.fn.stdpath("config")})' },
-            { icon = '󰒲 ', key = 'L', desc = 'Lazy', action = ':Lazy', enabled = package.loaded.lazy ~= nil },
-            { icon = ' ', key = 'q', desc = 'Quit', action = ':qa' },
-          },
-        },
-        sections = {
-          { section = 'header' },
-          function()
-            return {
-              text = { { vim.fn.fnamemodify(vim.fn.getcwd(), ':~'), hl = 'SnacksDashboardDesc' } },
-              align = 'center',
-              padding = 1,
-            }
-          end,
-          { section = 'keys', gap = 1, padding = 1 },
-          { section = 'startup' },
-        },
-      },
-    },
-    keys = {
-      -- Top Pickers & Explorer
-      { '<leader><space>', function() Snacks.picker.smart() end, desc = 'Smart Find Files' },
-      { '<leader>,', function() Snacks.picker.buffers() end, desc = 'Buffers' },
-      { '<leader>/', function() Snacks.picker.grep { cwd = Snacks.git.get_root() } end, desc = 'Grep' },
-      { '<leader>:', function() Snacks.picker.command_history() end, desc = 'Command History' },
-      { '<leader>n', function() Snacks.picker.notifications() end, desc = 'Notification History' },
-      -- find
-      { '<leader>fb', function() Snacks.picker.buffers() end, desc = 'Buffers' },
-      { '<leader>fc', function() Snacks.picker.files { cwd = vim.fn.stdpath 'config' } end, desc = 'Find Config File' },
-      { '<leader>fF', function() Snacks.picker.files() end, desc = 'Find Files (cwd)' },
-      { '<leader>ff', function() Snacks.picker.files { cwd = Snacks.git.get_root() } end, desc = 'Find Files' },
-      { '<leader>fp', function() Snacks.picker.projects() end, desc = 'Projects' },
-      { '<leader>fr', function() Snacks.picker.recent() end, desc = 'Recent' },
-      -- git
-      { '<leader>gb', function() Snacks.picker.git_branches() end, desc = 'Git Branches' },
-      { '<leader>gl', function() Snacks.picker.git_log() end, desc = 'Git Log' },
-      { '<leader>gL', function() Snacks.picker.git_log_line() end, desc = 'Git Log Line' },
-      { '<leader>gs', function() Snacks.picker.git_status() end, desc = 'Git Status' },
-      { '<leader>gS', function() Snacks.picker.git_stash() end, desc = 'Git Stash' },
-      { '<leader>gd', function() Snacks.picker.git_diff() end, desc = 'Git Diff (Hunks)' },
-      { '<leader>gf', function() Snacks.picker.git_log_file() end, desc = 'Git Log File' },
-      -- gh
-      { '<leader>gi', function() Snacks.picker.gh_issue() end, desc = 'GitHub Issues (open)' },
-      { '<leader>gI', function() Snacks.picker.gh_issue { state = 'all' } end, desc = 'GitHub Issues (all)' },
-      { '<leader>gp', function() Snacks.picker.gh_pr() end, desc = 'GitHub Pull Requests (open)' },
-      { '<leader>gP', function() Snacks.picker.gh_pr { state = 'all' } end, desc = 'GitHub Pull Requests (all)' },
-      -- Grep
-      { '<leader>sb', function() Snacks.picker.lines() end, desc = 'Buffer Lines' },
-      { '<leader>sB', function() Snacks.picker.grep_buffers() end, desc = 'Grep Open Buffers' },
-      { '<leader>sg', function() Snacks.picker.grep() end, desc = 'Grep' },
-      { '<leader>sw', function() Snacks.picker.grep_word() end, desc = 'Visual selection or word', mode = { 'n', 'x' } },
-      -- search
-      { '<leader>s"', function() Snacks.picker.registers() end, desc = 'Registers' },
-      { '<leader>s/', function() Snacks.picker.search_history() end, desc = 'Search History' },
-      { '<leader>sa', function() Snacks.picker.autocmds() end, desc = 'Autocmds' },
-      { '<leader>sb', function() Snacks.picker.lines() end, desc = 'Buffer Lines' },
-      { '<leader>sc', function() Snacks.picker.command_history() end, desc = 'Command History' },
-      { '<leader>sC', function() Snacks.picker.commands() end, desc = 'Commands' },
-      { '<leader>sh', function() Snacks.picker.help() end, desc = 'Help Pages' },
-      { '<leader>sH', function() Snacks.picker.highlights() end, desc = 'Highlights' },
-      { '<leader>si', function() Snacks.picker.icons() end, desc = 'Icons' },
-      { '<leader>sj', function() Snacks.picker.jumps() end, desc = 'Jumps' },
-      { '<leader>sk', function() Snacks.picker.keymaps() end, desc = 'Keymaps' },
-      { '<leader>sl', function() Snacks.picker.loclist() end, desc = 'Location List' },
-      { '<leader>sm', function() Snacks.picker.marks() end, desc = 'Marks' },
-      { '<leader>sM', function() Snacks.picker.man() end, desc = 'Man Pages' },
-      { '<leader>sp', function() Snacks.picker.lazy() end, desc = 'Search for Plugin Spec' },
-      { '<leader>sq', function() Snacks.picker.qflist() end, desc = 'Quickfix List' },
-      { '<leader>sR', function() Snacks.picker.resume() end, desc = 'Resume' },
-      { '<leader>su', function() Snacks.picker.undo() end, desc = 'Undo History' },
-      { '<leader>uC', function() Snacks.picker.colorschemes() end, desc = 'Colorschemes' },
-      -- Other
-      { '<leader>z', function() Snacks.zen() end, desc = 'Toggle Zen Mode' },
-      { '<leader>Z', function() Snacks.zen.zoom() end, desc = 'Toggle Zoom' },
-      { '<leader>.', function() Snacks.scratch() end, desc = 'Toggle Scratch Buffer' },
-      { '<leader>S', function() Snacks.scratch.select() end, desc = 'Select Scratch Buffer' },
-      { '<leader>n', function() Snacks.notifier.show_history() end, desc = 'Notification History' },
-      { '<leader>bd', function() Snacks.bufdelete() end, desc = 'Delete Buffer' },
-      { '<leader>cR', function() Snacks.rename.rename_file() end, desc = 'Rename File' },
-      { '<leader>gB', function() Snacks.gitbrowse() end, desc = 'Git Browse', mode = { 'n', 'v' } },
-      { '<leader>un', function() Snacks.notifier.hide() end, desc = 'Dismiss All Notifications' },
-      { '<c-/>', function() Snacks.terminal() end, desc = 'Toggle Terminal' },
-      { '<c-_>', function() Snacks.terminal() end, desc = 'which_key_ignore' },
-      {
-        '<leader>N',
-        desc = 'Neovim News',
-        function()
-          Snacks.win {
-            file = vim.api.nvim_get_runtime_file('doc/news.txt', false)[1],
-            width = 0.6,
-            height = 0.6,
-            wo = {
-              spell = false,
-              wrap = false,
-              signcolumn = 'yes',
-              statuscolumn = ' ',
-              conceallevel = 3,
-            },
-          }
-        end,
-      },
-    },
-    init = function()
-      vim.api.nvim_create_autocmd('User', {
-        pattern = 'VeryLazy',
-        callback = function()
-          Snacks.toggle.option('spell', { name = 'Spelling' }):map '<leader>us'
-          Snacks.toggle.option('wrap', { name = 'Wrap' }):map '<leader>uw'
-          Snacks.toggle.option('relativenumber', { name = 'Relative Number' }):map '<leader>uL'
-          Snacks.toggle.line_number():map '<leader>ul'
-          Snacks.toggle.option('conceallevel', { off = 0, on = vim.o.conceallevel > 0 and vim.o.conceallevel or 2 }):map '<leader>uc'
-          Snacks.toggle.treesitter():map '<leader>uT'
-          Snacks.toggle.option('background', { off = 'light', on = 'dark', name = 'Dark Background' }):map '<leader>ub'
-          Snacks.toggle.indent():map '<leader>ug'
-          Snacks.toggle.dim():map '<leader>uD'
-        end,
-      })
+-- Treat chezmoi source files as their resolved targets, with template syntax on
+-- top. This covers the repo's worktrees, from wt and from T3 Code.
+local pattern = {}
+for _, root in ipairs { '~/.worktrees/chezmoi', '~/.t3/worktrees/chezmoi' } do
+  local worktrees = vim.fn.expand(root) .. '/*'
+  vim.list_extend(pattern, { worktrees .. '/*', worktrees .. '/*/*', worktrees .. '/*/**' })
+end
+vim.api.nvim_create_autocmd({ 'BufRead', 'BufNewFile' }, {
+  pattern = pattern,
+  callback = function() vim.fn['chezmoi#filetype#handle_chezmoi_filetype']() end,
+})
 
-      vim.api.nvim_create_autocmd('DirChanged', {
-        desc = 'Refresh snacks dashboard on cwd change',
-        callback = function()
-          local ok, dashboard = pcall(require, 'snacks.dashboard')
-          if ok then dashboard.update() end
-        end,
-      })
+-- Folding
+vim.o.foldlevel = 99
+vim.o.foldlevelstart = 99
+require('origami').setup {}
+
+-- origami's own autoFold needs a language server.
+vim.api.nvim_create_autocmd('BufReadPost', {
+  desc = 'Fold imports when a file opens',
+  group = vim.api.nvim_create_augroup('autofold-imports', { clear = true }),
+  callback = function(ev)
+    vim.defer_fn(function()
+      local win = vim.fn.bufwinid(ev.buf)
+      if win == -1 or vim.wo[win].foldmethod ~= 'expr' then return end
+      vim.api.nvim_win_call(win, function()
+        for lnum = 1, vim.fn.line '$' do
+          local import = vim.fn.getline(lnum):find '^import%s' or vim.fn.getline(lnum):find '^from%s'
+          if import and vim.fn.foldlevel(lnum) > 0 and vim.fn.foldclosed(lnum) == -1 then vim.cmd(lnum .. 'foldclose') end
+        end
+      end)
+    end, 200)
+  end,
+})
+
+-- File manager
+require('yazi').setup {
+  floating_window_scaling_factor = 1,
+  open_for_directories = true,
+  change_neovim_cwd_on_close = true,
+  keymaps = {
+    show_help = '<f1>',
+  },
+  hooks = {
+    yazi_closed_successfully = function()
+      local ok, dashboard = pcall(require, 'snacks.dashboard')
+      if ok then dashboard.update() end
     end,
   },
+}
+map('-', function()
+  if vim.bo.modified then
+    local choice = vim.fn.confirm('Save changes to ' .. vim.fn.expand '%:.' .. '?', '&Save\n&Discard\n&Cancel', 1)
+    if choice == 3 then return end
+    if choice == 1 then vim.cmd.write() end
+  end
+  vim.cmd.Yazi()
+end, 'Open yazi at the current file', { 'n', 'v' })
+map('_', '<cmd>Yazi cwd<cr>', "Open the file manager in nvim's working directory")
+map('<C-+>', '<cmd>Yazi toggle<cr>', 'Resume the last yazi session')
 
-  -- Syntax highlighting
-  { -- Highlight, edit, and navigate code
-    'nvim-treesitter/nvim-treesitter',
-    build = ':TSUpdate',
-    config = function()
-      local parsers = {
-        'bash', 'c', 'css', 'diff', 'gotmpl', 'html', 'javascript', 'json', 'lua',
-        'luadoc', 'markdown', 'markdown_inline', 'python', 'query', 'toml', 'tsx',
-        'typescript', 'vim', 'vimdoc', 'yaml',
-      }
-      require('nvim-treesitter').setup {}
-      require('nvim-treesitter').install(parsers):wait(300000)
-      vim.api.nvim_create_autocmd('FileType', {
-        pattern = parsers,
-        callback = function(args)
-          -- chezmoi.vim provides regex template syntax for these; treesitter cannot
-          if args.match:find 'chezmoitmpl' then return end
-          vim.treesitter.start(args.buf)
-        end,
-      })
-      -- Core ftplugins (e.g. ftplugin/lua.lua) component-match compound filetypes and
-      -- start treesitter, which sets b:ts_highlight and blocks chezmoi.vim's syntax
-      vim.api.nvim_create_autocmd('FileType', {
-        pattern = '*',
-        callback = function(args)
-          if not args.match:find 'chezmoitmpl' then return end
-          vim.treesitter.stop(args.buf)
-          vim.b[args.buf].ts_highlight = nil
-          vim.bo[args.buf].syntax = args.match
-        end,
-      })
-    end,
+-- Git
+require('gitsigns').setup {
+  signs = {
+    add = { text = '+' },
+    change = { text = '~' },
+    delete = { text = '_' },
+    topdelete = { text = '‾' },
+    changedelete = { text = '~' },
   },
-}, {
-  ui = {
-    icons = {},
+
+  on_attach = function(bufnr)
+    local gitsigns = require 'gitsigns'
+
+    local function map(mode, l, r, opts)
+      opts = opts or {}
+      opts.buffer = bufnr
+      vim.keymap.set(mode, l, r, opts)
+    end
+
+    map('n', ']c', function()
+      if vim.wo.diff then
+        vim.cmd.normal { ']c', bang = true }
+      else
+        gitsigns.nav_hunk 'next'
+      end
+    end, { desc = 'Jump to next git [c]hange' })
+
+    map('n', '[c', function()
+      if vim.wo.diff then
+        vim.cmd.normal { '[c', bang = true }
+      else
+        gitsigns.nav_hunk 'prev'
+      end
+    end, { desc = 'Jump to previous git [c]hange' })
+
+    map('n', '<leader>hp', gitsigns.preview_hunk, { desc = 'git [p]review hunk' })
+  end,
+}
+
+-- Formatting
+require('conform').setup {
+  notify_on_error = false,
+  format_on_save = { timeout_ms = 2000 },
+  formatters = {
+    -- The project's own formatter, with the settings in its vite.config.ts.
+    vite_plus = {
+      command = 'vp',
+      args = { 'fmt', '--stdin-filepath', '$FILENAME' },
+      cwd = function(_, ctx) return vim.fs.root(ctx.filename, 'vite.config.ts') end,
+      require_cwd = true,
+    },
   },
+  formatters_by_ft = {
+    css = { 'vite_plus' },
+    html = { 'vite_plus' },
+    javascript = { 'vite_plus' },
+    javascriptreact = { 'vite_plus' },
+    json = { 'vite_plus' },
+    jsonc = { 'vite_plus' },
+    lua = { 'stylua' },
+    markdown = { 'oxfmt' },
+    python = { 'ruff_organize_imports', 'ruff_format' },
+    toml = { 'vite_plus' },
+    typescript = { 'vite_plus' },
+    typescriptreact = { 'vite_plus' },
+    yaml = { 'oxfmt' },
+  },
+}
+map('<leader>F', function() require('conform').format { async = true } end, '[F]ormat buffer', '')
+
+-- Syntax highlighting
+-- stylua: ignore
+local parsers = {
+  'bash', 'c', 'css', 'diff', 'gotmpl', 'html', 'javascript', 'json', 'lua',
+  'luadoc', 'markdown', 'markdown_inline', 'python', 'query', 'toml', 'tsx',
+  'typescript', 'vim', 'vimdoc', 'yaml',
+}
+require('nvim-treesitter').setup {}
+require('nvim-treesitter').install(parsers):wait(300000)
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = parsers,
+  callback = function(args)
+    -- chezmoi.vim provides regex template syntax for these; treesitter cannot
+    if args.match:find 'chezmoitmpl' then return end
+    vim.treesitter.start(args.buf)
+  end,
+})
+-- Core ftplugins (e.g. ftplugin/lua.lua) component-match compound filetypes and
+-- start treesitter, which sets b:ts_highlight and blocks chezmoi.vim's syntax
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = '*',
+  callback = function(args)
+    if not args.match:find 'chezmoitmpl' then return end
+    vim.treesitter.stop(args.buf)
+    vim.b[args.buf].ts_highlight = nil
+    vim.bo[args.buf].syntax = args.match
+  end,
 })
 
 -- vim: ts=2 sts=2 sw=2 et
