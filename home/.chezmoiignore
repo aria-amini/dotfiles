@@ -1,7 +1,6 @@
 **/__pycache__
 {{ if eq .chezmoi.os "darwin" }}
 .config/pitchfork/config.toml
-.local/bin/caddy-health
 .agents/skills/tailnet-publish
 {{ else if eq .chezmoi.os "windows" }}
 **

@@ -29,8 +29,10 @@ App dev servers get `https://<slug>.dev.ariaamini.com`. Caddy terminates TLS on
 the Tailscale IP and proxies to Pitchfork on loopback port 9443, so the `:9443`
 URLs that Pitchfork prints don't work from another machine.
 
-`mise run bootstrap` registers an app's worktree. To register one by hand:
-`pitchfork-register <slug> --daemon dev --dir <workspace-root>`. A slug is one
+`mise run bootstrap` registers an app's worktree. To register one by hand, put
+`namespace = "<slug>"` at the top of its `pitchfork.local.toml`, then run
+`pitchfork proxy add <slug> --daemon dev --dir <workspace-root>`. Without the
+namespace, same-named folders in two repos share one URL target. A slug is one
 DNS label, because the wildcard certificate covers one level: use
 `app-worktree`, not `app.worktree`.
 

@@ -15,11 +15,6 @@ https://*.{{ .proxy.tld }} {
 	tls {
 		dns cloudflare {env.CF_API_TOKEN}
 	}
-	@health {
-		host caddy-health.{{ .proxy.tld }}
-		path /healthz
-	}
-	respond @health "ok" 200
 	# The jobs dashboard is served only at jobs.ariaamini.com (below); its
 	# Pitchfork dev name stays internal to that site.
 	@jobs host jobs.{{ .proxy.tld }}
