@@ -41,6 +41,14 @@ Proof is not a permanent test. Commit a test only if it clears the repo's
 testing bar, and delete throwaway ones, so review rounds don't pile up tests.
 Record the proof in the PR's Verification section (see `file-pr`).
 
+## Pushback
+
+When the user pushes back on an open PR (disagrees, asks for changes, or
+questions the diff), first convert it to a draft (`gh pr ready --undo`) and
+prefix its title with `WIP:`, so nothing merges it mid-discussion. If it has
+already merged or closed, stop and say so. Once the change is resolved and
+pushed, undo both so CI and review run again.
+
 ## Waiting in T3 Code
 
 The user is not watching, some wakes never arrive, and a Stop silently ends
