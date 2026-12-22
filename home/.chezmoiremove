@@ -1,0 +1,3 @@
+# Paths these dotfiles used to deploy. Delete this file once every machine has
+# applied it.
+.config/nvim/lua

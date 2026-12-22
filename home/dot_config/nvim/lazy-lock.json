@@ -31,10 +31,6 @@
     "branch": "main",
     "commit": "84a4987ff36798c2fc1169cbaff67960aed9776f"
   },
-  "hunk.nvim": {
-    "branch": "master",
-    "commit": "c8a8e7b6973576f63e5bf39aa8338d7f37f4dc53"
-  },
   "indent-blankline.nvim": {
     "branch": "master",
     "commit": "d28a3f70721c79e3c5f6693057ae929f3d9c0a03"
@@ -114,10 +110,6 @@
   "snacks.nvim": {
     "branch": "main",
     "commit": "882c996cf28183f4d63640de0b4c02ec886d01f2"
-  },
-  "telescope.nvim": {
-    "branch": "master",
-    "commit": "e6cdb4dc528c5dc4ca8da86e83ef4e3c84b0729c"
   },
   "todo-comments.nvim": {
     "branch": "main",
