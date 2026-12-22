@@ -32,10 +32,14 @@ still apply, and neither request bypasses a harness approval prompt.
 ## Proof
 
 Proof is evidence you observed in this session. Use the most direct kind:
-reproduce the failure and watch the fix pass it, run the checks CI runs, or add
-one focused test that fails without the fix. For UI, the repo's screenshot
+reproduce the failure and watch the fix pass it, run the checks CI runs, or run
+a throwaway test that fails without the fix. For UI, the repo's screenshot
 tests are the proof: update baselines only for intended changes, and say which
-ones changed. Say in the PR description how you proved the change.
+ones changed.
+
+Proof is not a permanent test. Commit a test only if it clears the repo's
+testing bar, and delete throwaway ones, so review rounds don't pile up tests.
+Record the proof in the PR's Verification section (see `file-pr`).
 
 ## Waiting in T3 Code
 
@@ -76,11 +80,11 @@ the rest with a one-line reason that leads with the conclusion and cites the
 code or check. Resolve each thread after your reply posts.
 
 Review loops grow a PR one cheap-looking fix at a time. Prefer the fix that
-deletes or narrows code. Decline unneeded tests, guards for edge cases that
-don't matter, extra compatibility, and small performance costs, and list them
-as follow-ups. When a finding is a heuristic edge case, switch to the
-conservative behavior at once, or decline after the second round on the same
-code.
+deletes or narrows code. Decline unneeded tests (cite the repo's testing bar),
+guards for edge cases that don't matter, extra compatibility, and small
+performance costs, and list them as follow-ups. When a finding is a heuristic
+edge case, switch to the conservative behavior at once, or decline after the
+second round on the same code.
 
 ## Merge gate
 

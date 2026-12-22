@@ -18,7 +18,7 @@ evidence, and never agree just to end the loop.
   concurrency.
 - Round 1 covers the whole change. Later rounds cover only open findings and
   code changed since. Stop early when a round returns only nits; fixing a nit,
-  comment, or doc needs no new round.
+  comment, or doc, or deleting a low-value test, needs no new round.
 - Don't edit the reviewed files while a review runs, and don't push during the
   loop. A timeout, an error, or a spent budget is not approval.
 
@@ -32,11 +32,14 @@ code they show is broken. The reviewer starts with no context, so give it:
 - The intent and what is out of scope, in a sentence or two, and the check
   results.
 - The job: find bugs, broken callers, mismatches with the intent, and anything
-  unproven that could break in production, plus code, tests, or guards the
-  intent does not need. Skip style. Read only: no edits, commits, or comments.
+  unproven that could break in production, plus code, guards, or low-value
+  tests the intent does not need (say whether to delete, trim, or fold). Ask
+  for a test only when naming the realistic regression and why existing checks
+  miss it. Skip style. Read only: no edits, commits, or comments.
 - The severities. `blocker`: the intended case is wrong. `should`: a real bug
   callers will hit, within the intent. `nit`: everything else, including other
-  code paths, rare cases, small performance costs, and extra compatibility.
+  code paths, rare cases, small performance costs, extra compatibility, and
+  bare "add a test" asks.
 - The reply: `APPROVE` or `CHANGES`, then findings with stable ids, a severity,
   `file:line`, the claim, and a suggested fix.
 - In later rounds, each earlier finding with your answer and evidence. Ask for
@@ -46,7 +49,8 @@ code they show is broken. The reviewer starts with no context, so give it:
 
 Check each finding and its severity against the code yourself, whatever label
 it came with. Fix real ones with the smallest change, preferring to delete or
-narrow over a new lock, cache, helper, or option. Decline nits and out-of-scope
+narrow over a new lock, cache, helper, or option, and prove each fix. Keep a
+test only if it clears the repo's testing bar. Decline nits and out-of-scope
 findings in one line and list them as follow-ups. If the review grew the diff,
 cut before the next round.
 

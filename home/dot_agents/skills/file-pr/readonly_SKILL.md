@@ -21,9 +21,11 @@ why the change matters:
 > ✅ perf(server): cut websocket frame size by 70%+ with gzipping
 
 Open the description with the problem, in the terms of the user's request, then
-briefly explain the solution. Don't inventory the changes. List work the merge
-leaves behind (`chezmoi apply` targets, `copier update` in apps, a platform
-workflow run) under a `## Cleanup` heading near the end.
+briefly explain the solution. Don't inventory the changes. Add a short
+`## Verification` section on how you proved the change and which tests you
+kept (`Tests kept: none` is fine when the proof was throwaway). List work the
+merge leaves behind (`chezmoi apply` targets, `copier update` in apps, a
+platform workflow run) under a `## Cleanup` heading near the end.
 
 Check the title, description, and attachments for secrets and private details.
 Open a real PR, not a draft, so review bots run.
