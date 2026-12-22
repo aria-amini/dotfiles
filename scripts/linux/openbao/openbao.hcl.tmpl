@@ -2,8 +2,6 @@
 # package's openbao.service runs it as the openbao system account, so agents
 # reach OpenBao only through its API, where approvals apply.
 ui = true
-# OpenBao recommends turning mlock off with Raft storage.
-disable_mlock = true
 api_addr = "https://{{ .proxy.vault }}"
 cluster_addr = "http://127.0.0.1:8201"
 

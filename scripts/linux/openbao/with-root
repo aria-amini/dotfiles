@@ -4,6 +4,7 @@
 # Reads the unseal key from the terminal, or from stdin when piped. Only root
 # can reach the admin socket, the one listener that allows this.
 set -euo pipefail
+unset BAO_TOKEN
 
 socket=/var/lib/openbao/admin.sock
 api() { curl --silent --fail-with-body --unix-socket "$socket" "$@"; }
@@ -18,6 +19,16 @@ fi
 key="${key//[[:space:]]/}"
 
 attempt="$(api -X PUT -d '{}' http://localhost/v1/sys/generate-root/attempt)"
+# However this ends, leave no root token and no half-finished attempt, which
+# would block the next run.
+finish() {
+  if [[ -n ${BAO_TOKEN:-} ]]; then
+    bao token revoke -self > /dev/null
+  else
+    api -X DELETE http://localhost/v1/sys/generate-root/attempt
+  fi
+}
+trap finish EXIT
 nonce="$(jq -r .nonce <<< "$attempt")"
 otp="$(jq -r .otp <<< "$attempt")"
 # The key goes through stdin, never a command line other users could read.
@@ -36,5 +47,4 @@ token = base64.b64decode(encoded + "=" * (-len(encoded) % 4))
 print(bytes(a ^ b for a, b in zip(token, os.environ["OTP"].encode())).decode())')"
 unset encoded otp
 export BAO_ADDR="unix://$socket" BAO_TOKEN
-trap 'bao token revoke -self > /dev/null' EXIT
 "$@"
