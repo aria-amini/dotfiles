@@ -14,9 +14,6 @@
 # ── Databases ────────────────────────────────────────────────────
 "sqlite" = "latest"
 
-# ── Misc linters and formatters ──────────────────────────────────
-"shellcheck" = "latest"            # Shell/Bash
-
 # ── Dev workflow ─────────────────────────────────────────────────
 "aqua:max-sixty/worktrunk" = "latest"
 "pitchfork" = "2.28.0"

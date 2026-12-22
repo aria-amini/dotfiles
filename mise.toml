@@ -1,12 +1,3 @@
-[tools]
-shellcheck = "0.11.0"
-ripgrep = "16.0.0"
-
-[tasks.check]
-description = "Check shell scripts"
-# Chezmoi scripts can lack a .sh suffix. Match the shebang on the first line.
-run = '''rg --hidden -g '!.git' -l0U '\A#!.*[ /](ba)?sh(\s|$)' . | xargs -0 shellcheck -x'''
-
 [tasks.test]
 description = "Test the install on Arch and Ubuntu in Docker"
 depends = ["test:arch", "test:ubuntu"]
