@@ -6,6 +6,9 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 # Setup applies dotfiles before it installs mise tools, so gh can be missing here.
 gh --version > /dev/null 2>&1 || mise install --quiet github-cli
-gh extension remove gh-stack > /dev/null 2>&1 || true
-gh extension install github/gh-stack --pin v0.3.0
+version=v0.3.0
+if ! gh extension list 2> /dev/null | grep -qF $'github/gh-stack\t'"$version"; then
+  gh extension remove gh-stack > /dev/null 2>&1 || true
+  gh extension install github/gh-stack --pin "$version"
+fi
 {{ end -}}
