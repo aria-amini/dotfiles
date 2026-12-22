@@ -10,7 +10,7 @@ Two escalations past `file-pr`. Never pick one on your own.
 - **Full stop:** the change is finished, proven, green, and reviewed. Stop at
   the merge gate: never merge, enable auto-merge, or push to the default
   branch. If auto-merge is already on, turn it off first and tell the user.
-- **Full send:** the same, then merge it and do its Cleanup steps that only
+- **Full send:** the same, then merge it and do the PR's Cleanup steps that only
   touch this machine, such as `chezmoi apply` (pull the main checkout first).
   Leave the rest, such as `copier update` in apps or a platform workflow run,
   to the user. Back off to full stop, and tell the user, if the change grows to
@@ -109,10 +109,11 @@ All true on the latest commit:
 - The branch is mergeable and up to date with the default branch.
   `watch_pull_request` reports conflicts but not BEHIND, so check that yourself.
 
-Right before merging, fetch, check the gate again, and stop the worktree's
-services (see "Cleanup"). If base commits that landed after the last green run
-touch this PR's files, merge the base in and wait for green again. Squash-merge,
-and never use `--admin` or another bypass.
+Right before merging, fetch, check the gate again, stop the worktree's services,
+and copy out untracked files you still need (see "Cleanup"). If base commits
+that landed after the last green run touch this PR's files, merge the base in
+and wait for green again. Squash-merge, and never use `--admin` or another
+bypass.
 
 For a stack, `gh stack merge <pr> --yes --squash` merges every PR up to `<pr>`
 in one all-or-nothing step, so check the gate on each one, and stop if that
@@ -125,9 +126,9 @@ When work merges or is dropped:
 
 - Stop the worktree's services: `pitchfork stop dev`, plus
   `vp run compose:down` if it has Docker services.
-- Copy out untracked files you still need. T3 Code removes its own worktrees;
-  remove `wt` ones (`wt remove`) and local branches you made.
-  `mise run repo-prune` clears merged ones in every repo.
+- Copy out untracked files you still need first. T3 Code removes its own
+  worktrees after a merge; remove `wt` ones (`wt remove`) and local branches you
+  made. `mise run repo-prune` clears merged ones in every repo.
 - Close a PR your task superseded, with a comment linking its replacement, and
   delete its branch.
 - Tell the user about a PR of yours that can't merge, and offer to close it. A
@@ -138,9 +139,9 @@ When work merges or is dropped:
 
 Ask only when you cannot continue alone: you cannot prove the change or pass
 the gate, the goal is ambiguous, another PR makes this one obsolete, or the next
-step deletes data, touches production or anything outside the repo beyond full
-send's Cleanup steps, closes a PR this task did not supersede, or force-pushes
-another branch. Use the harness's question tool, with the PR link, the blocker,
+step deletes data, touches production or anything outside the repo beyond the
+Cleanup steps full send allows, closes a PR this task did not supersede, or
+force-pushes another branch. Use the harness's question tool, with the PR link, the blocker,
 and the options, recommended first; a question in a normal message goes unseen.
 If nothing answers, leave the PR unmerged and open your final message with the
 question.

@@ -10,8 +10,8 @@ belong to the `ship` skill.
 
 ## Open it
 
-Check whether a PR for this branch already exists. Rebase onto the base branch,
-and check that the diff against it matches the goal.
+Check whether a PR for this branch already exists. If none does, rebase onto the
+base branch. Check that the diff against it matches the goal.
 
 Stacked PRs live in one `gh stack`. When you close or replace one, unstack or
 rebuild it in the same turn: GitHub won't move a closed PR's base.
