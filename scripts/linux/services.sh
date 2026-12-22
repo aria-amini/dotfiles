@@ -187,7 +187,7 @@ phase_pitchfork() {
     return
   fi
   if [[ $SKIP_MANAGED_TOOLS == true ]]; then
-    run 'Installing Pitchfork prerequisite' --live mise install pitchfork
+    run 'Installing Pitchfork prerequisites' --live mise install pitchfork go
   fi
   detail 'Pitchfork installs a boot service and a local TLS certificate authority'
   local pitchfork_bin ca
@@ -213,7 +213,8 @@ phase_pitchfork() {
 # Caddy terminates TLS for the Pitchfork URLs and the other tailnet sites. It
 # runs as the caddy-lab system service, under its own account, so agents (which
 # run as the login user) cannot change its binary, config, certificates, or
-# Cloudflare token. Changing a site means rerunning this step.
+# Cloudflare token. Changing a site means rerunning this step:
+# sudo -v && scripts/bootstrap.sh --with pitchfork --yes
 CADDY_LAB_LIB=/usr/local/lib/caddy-lab
 CADDY_LAB_ETC=/etc/caddy-lab
 

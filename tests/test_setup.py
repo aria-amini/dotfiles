@@ -796,7 +796,7 @@ phase_pitchfork
 phase_t3
 """)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "--live mise install pitchfork" in result.stdout
+    assert "--live mise install pitchfork go" in result.stdout
     assert "--live mise install node jq" in result.stdout
 
 

@@ -126,7 +126,11 @@ set -euo pipefail
 printf started > "$HOME/started"
 CADDY
 chmod +x "$CADDY_LAB_LIB/caddy"
-ip() { printf '5: tailscale0    inet 100.64.0.2/32 scope global tailscale0\n'; }
+# The first lookup fails, as it does before Tailscale creates its interface.
+ip() {
+  [[ -e $HOME/tried ]] || { touch "$HOME/tried"; return 1; }
+  printf '5: tailscale0    inet 100.64.0.2/32 scope global tailscale0\n'
+}
 export -f ip
 bash "$DOTFILES_DIR/scripts/linux/caddy/start"
 test -s "$HOME/started"

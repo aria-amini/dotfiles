@@ -19,7 +19,8 @@ client network (Tailscale or published DNS), never server-side localhost.
   Pitchfork proxy on loopback port 9443.
 - Caddy runs as the `caddy-lab` system service, which agents cannot change. To
   add a site, edit `scripts/linux/caddy/Caddyfile.tmpl` in the dotfiles; the
-  owner applies it by rerunning the setup's Pitchfork step, which needs sudo.
+  owner applies it once it is on `main`, from the main checkout, with
+  `sudo -v && scripts/bootstrap.sh --with pitchfork --yes`.
 - Ad-hoc Tailscale Serve publishes set an explicit `--https` port in the
   8443–8499 range, never the default 443.
 - Evict a Serve mapping from 443 on sight. Never touch mappings on other ports
