@@ -16,6 +16,7 @@
 
 - Give times in US Eastern.
 - Work in your task's own worktree. `~/apps/<repo>` and `~/.local/share/chezmoi` stay on `main`.
+- Most of my repos are public. Never commit secrets or private details, and never print secret values.
 - Don't overly split up PRs. I prefer coarser PRs because it makes it easier to not exceed my CodeRabbit review limits. Only split up a PR if I ask, or if I have a set of stable changes that can be merged while I continue work as stacked PRs.
 - Before filing a PR, I like to clean up the commit history into one commit per concern. Don't rewrite commits after code review because I don't want to mess up with incremental review systems. After code-review, push `[review]` commits for follow up fixes and try not to force push after.
 - Follow my workflow skills: `file-pr`, `review-loop`, and `ship`. When I say "babysit", "full stop", or "full send", I mean `ship`.

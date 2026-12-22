@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Take a PR through review to ready ("full stop") or to merged ("full send"). Use when the user says "full stop" (even as a closing "Full stop.") or "full send", or asks to babysit a PR through review.
+description: Take a PR through review to ready ("full stop") or to merged ("full send"). Use when the user says "full stop" (even as a closing "Full stop.") or "full send", or asks to babysit a PR through review or to clean up after one merges.
 ---
 
 # Ship
