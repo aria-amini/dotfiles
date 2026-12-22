@@ -149,7 +149,7 @@ def run_script(
     )
 
 
-SKILLS_SCRIPT = "run_before_claude_skills_folder.sh.tmpl"
+SKILLS_SCRIPT = ".chezmoiscripts/run_before_claude_skills_folder.sh.tmpl"
 
 
 def test_skills_folder_moves_into_agents_skills(tmp_path: Path) -> None:
@@ -198,7 +198,7 @@ def test_skills_folder_script_skips_windows(tmp_path: Path) -> None:
     assert run_script(tmp_path, SKILLS_SCRIPT, "windows") is None
 
 
-NVIM_SCRIPT = "run_before_omarchy_nvim.sh.tmpl"
+NVIM_SCRIPT = ".chezmoiscripts/run_before_omarchy_nvim.sh.tmpl"
 
 
 @pytest.mark.parametrize("package_installed", [True, False])

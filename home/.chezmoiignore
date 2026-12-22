@@ -26,7 +26,7 @@
 .config/systemd/user/agent-browser*
 .config/systemd/user/career-ops-scan.*
 {{ end }}
-{{ if eq (includeTemplate "omarchy" .chezmoi) "true" }}
+{{ if eq (get (get .chezmoi "osRelease" | default dict) "id" | default "") "omarchy" }}
 # Omarchy themes Ghostty and tunes it for Hyprland, and its .bash_profile loads
 # its .bashrc. Keep Omarchy's copies.
 .config/ghostty/config
