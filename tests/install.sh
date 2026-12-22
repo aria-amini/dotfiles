@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the real core install in a fresh container and checks the result.
+# Installs the dotfiles in a fresh container, without the mise tools, and checks
+# the result.
 # Usage: tests/install.sh arch|ubuntu
 set -Eeuo pipefail
 
@@ -32,7 +33,7 @@ chown -R smoke:smoke /dotfiles"
 
 for step in install verify terminal; do
   docker exec --user smoke --env USER=smoke --env HOME=/home/smoke \
-    --env DOTFILES_DIR=/dotfiles --env DOTFILES_PROFILE=core --env DOTFILES_ASSUME_YES=true \
+    --env DOTFILES_DIR=/dotfiles --env DOTFILES_SKIP_MANAGED_TOOLS=true \
     "$container" bash /source/tests/install-steps.sh "$step"
 done
 echo "✓ $1 install passed"

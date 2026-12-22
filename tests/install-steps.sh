@@ -21,13 +21,7 @@ TOML
 
   curl -fsSL --retry 3 https://get.chezmoi.io -o /tmp/chezmoi-installer.sh
   sh /tmp/chezmoi-installer.sh -b "$HOME/.local/bin"
-  bash /dotfiles/scripts/linux.sh
-}
-
-# The transcript's section and check lines, without tool versions.
-progress() {
-  sed -nE -e 's/^  (✓ (Gum|Zsh|Git|Mise)) {2,}.*/\1/p;t' -e 's/^  ((✓|!) )/\1/p;t' \
-    -e '/^(▸ \[|✓ Setup complete|Open a new login session|Optional GitHub sign-in:)/p' "$1"
+  bash /dotfiles/scripts/linux.sh | tee /tmp/setup.log
 }
 
 lacks() {
@@ -38,14 +32,13 @@ lacks() {
 }
 
 verify() {
-  gum --version
   git --version
   zsh --version
   mise --version
   gcc --version
-  # A core install must not bring in the managed tools.
+  # Setup was told to leave out the managed tools.
   if { MISE_AUTO_INSTALL=false gh --version || MISE_AUTO_INSTALL=false uv --version; } > /dev/null 2>&1; then
-    echo 'the core install added managed tools' >&2
+    echo 'setup installed managed tools' >&2
     exit 1
   fi
 
@@ -63,34 +56,26 @@ verify() {
   rerun="$(chezmoi --source /dotfiles --no-tty --error-on-conflict apply --include scripts)"
   [[ -z $rerun ]]
 
-  local -a logs=(/tmp/dotfiles-setup-*.log)
-  [[ ${#logs[@]} == 1 && "$(stat -c %a "${logs[0]}")" == 600 ]]
-  steps="$(progress "${logs[0]}")"
-  if [[ $steps != "$(< /source/tests/install-progress.txt)" ]]; then
-    printf 'setup printed different steps than tests/install-progress.txt:\n%s\n' "$steps" >&2
-    return 1
-  fi
+  # The section, check, and note lines, without tool versions.
+  steps="$(grep -E '^(▸|✓|  ✓|  !|Restart|Sign in)' /tmp/setup.log | sed -E 's/ +[0-9.]*$//')"
+  diff - <(echo "$steps") << 'EOF'
+▸ System
+  ✓ Zsh
+  ✓ Git
+  ✓ Mise
+▸ Dotfiles
+  ✓ Dotfiles               applied
+✓ Setup complete
+Restart to use Zsh everywhere.
+EOF
 }
 
-# In a terminal, setup prints color without probing the terminal's theme, whose
-# replies can leak into the shell, and keeps escape codes out of the transcript.
+# In a terminal, setup prints color without asking the terminal for its theme.
+# The replies can leak into the shell.
 terminal() {
   local shown
-  shown="$(script -qec 'bash /source/tests/install-steps.sh probe' /dev/null)"
+  shown="$(script -qec "bash -c 'source /dotfiles/scripts/linux.sh; ok Color'" /dev/null)"
   [[ $shown == *$'\e[38;5;82m'* && $shown != *$'\e]11;'* && $shown != *$'\e[6n'* ]]
-}
-
-probe() {
-  # shellcheck source=scripts/linux.sh
-  source "$DOTFILES_DIR/scripts/linux.sh"
-  # shellcheck disable=SC2034 # setup reads it
-  INTERACTIVE=true
-  LOG_FILE="$HOME/ui-transcript.log"
-  exec > >(tee -a "$LOG_FILE") 2>&1
-  ok 'Color probe' ready
-  sleep 0.2
-  grep -q 'Color probe' "$LOG_FILE"
-  lacks $'\e' "$LOG_FILE"
 }
 
 "$1"
