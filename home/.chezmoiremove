@@ -1,4 +1,6 @@
 # Paths these dotfiles used to deploy. Delete this file once every machine has
 # applied it.
+.agents/skills/data-ssot
+.agents/skills/file-pr/scripts
 .config/nvim/lua
 .config/nvim/lazy-lock.json
