@@ -130,7 +130,7 @@ When work merges or is dropped:
   worktrees after a merge; remove `wt` ones (`wt remove`) and local branches you
   made. `mise run repo-prune` clears merged ones in every repo.
 - Close a PR your task superseded, with a comment linking its replacement, and
-  delete its branch.
+  delete its branch. If it was in a stack, repair the stack as `file-pr` says.
 - Tell the user about a PR of yours that can't merge, and offer to close it. A
   stacked PR merged into a base other than the default branch never reached the
   default branch; tell them that too.

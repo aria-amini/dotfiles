@@ -78,7 +78,8 @@ ask_sudo() {
 root() {
   local label="$1"
   shift
-  ask_sudo
+  # A caller that handles failure turns off errexit in here.
+  ask_sudo || return
   run "$label" sudo "$@"
 }
 
