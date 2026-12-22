@@ -8,7 +8,7 @@ Personal machine setup managed with chezmoi and mise.
 bash <(curl -fsSL https://raw.githubusercontent.com/aria-amini/dotfiles/main/scripts/bootstrap.sh)
 ```
 
-Append `--help` for options or `--dry-run` to preview setup.
+Append `--help` for options.
 
 ## Windows
 

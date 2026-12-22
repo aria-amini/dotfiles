@@ -10,8 +10,11 @@ belong to the `ship` skill.
 
 ## Open it
 
-Check whether a PR for this branch already exists, and that the diff against
-the base branch matches the goal.
+Check whether a PR for this branch already exists. If none does, rebase onto the
+base branch. Check that the diff against it matches the goal.
+
+Stacked PRs live in one `gh stack`. When you close or replace one, unstack or
+rebuild it in the same turn: GitHub won't move a closed PR's base.
 
 The title becomes the squash commit, so follow the repo's recent titles and say
 why the change matters:
@@ -21,9 +24,11 @@ why the change matters:
 > ✅ perf(server): cut websocket frame size by 70%+ with gzipping
 
 Open the description with the problem, in the terms of the user's request, then
-briefly explain the solution. Don't inventory the changes. List work the merge
-leaves behind (`chezmoi apply` targets, `copier update` in apps, a platform
-workflow run) under a `## Cleanup` heading near the end.
+briefly explain the solution. Don't inventory the changes. Add a short
+`## Verification` section on how you proved the change and which tests you
+kept (`Tests kept: none` is fine when the proof was throwaway). List work the
+merge leaves behind (`chezmoi apply` targets, `copier update` in apps, a
+platform workflow run) under a `## Cleanup` heading near the end.
 
 Check the title, description, and attachments for secrets and private details.
 Open a real PR, not a draft, so review bots run.

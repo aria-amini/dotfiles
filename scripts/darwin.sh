@@ -1,57 +1,41 @@
 #!/bin/bash
+# Sets up macOS. bootstrap.sh clones the dotfiles, then runs this.
 set -euo pipefail
 
-[[ "$(uname -s)" == Darwin ]] || { printf 'this setup supports macOS only\n' >&2; exit 1; }
 DOTFILES_DIR="${DOTFILES_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-source "$DOTFILES_DIR/scripts/common.sh"
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 cd "$HOME"
+unattended=false
+if [[ ${DOTFILES_ASSUME_YES:-false} == true || ! -t 0 || ! -t 1 ]]; then
+  unattended=true
+fi
 
-# mise owns every CLI; brew stays out of the bootstrap.
-export PATH="$HOME/.local/bin:$PATH"
-
-install_script() {
-  local url="$1" script rc=0
-  shift
-  script="$(mktemp "${TMPDIR:-/tmp}/dotfiles-script-XXXXXX")"
-  if fetch "$url" -o "$script"; then
-    sh "$script" "$@" || rc=$?
-  else
-    rc=$?
-  fi
-  rm -f -- "$script"
-  return "$rc"
-}
-
-# CLT provides git and the compiler toolchain mise-built languages need.
+# Apple's command line tools provide git and a compiler.
 if ! xcode-select -p &> /dev/null; then
   xcode-select --install
-fi
-if ! command -v git &> /dev/null; then
-  echo "waiting for the Xcode CLT install (accept the dialog)" >&2
-  for _ in $(seq 1 30); do
-    command -v git &> /dev/null && break
-    sleep 10
-  done
-  command -v git &> /dev/null || {
-    echo "Xcode CLT is still installing. Re-run bootstrap.sh later." >&2
-    exit 1
-  }
+  echo 'Accept the dialog. Setup continues when the install finishes.' >&2
+  until xcode-select -p &> /dev/null; do sleep 5; done
 fi
 
-if ! command -v mise &> /dev/null; then
-  install_script https://mise.run
-fi
+command -v mise &> /dev/null || curl -fsSL https://mise.run | sh
 
-# git uses gh to sign in to GitHub, and gh stack needs it when dotfiles apply.
-export PATH="$HOME/.local/share/mise/shims:$PATH"
-mise install --quiet github-cli@latest
-if ! mise exec --quiet github-cli@latest -- gh auth status &> /dev/null; then
-  if [[ ${DOTFILES_ASSUME_YES:-false} != true ]] && [ -t 1 ]; then
-    mise exec --quiet github-cli@latest -- gh auth login --web --git-protocol https
+# Before the dotfiles, because Vite+ adds a line to .zshrc and .zshenv. This uses
+# the repo's tool list until the dotfiles link it into place.
+export MISE_CONFIG_DIR="$DOTFILES_DIR/mise-global"
+mise install --quiet
+
+# git and gh stack use gh to sign in to GitHub.
+if ! gh auth status &> /dev/null; then
+  if [[ $unattended == true ]]; then
+    echo "Sign in to GitHub: gh auth login --web" >&2
   else
-    echo "gh is not authenticated. Run 'gh auth login --web', then 'mise install'." >&2
+    gh auth login --web --git-protocol https
   fi
 fi
 
-apply_dotfiles
-mise install --quiet
+if [[ $unattended == true ]]; then
+  # With no input, this stops at a file you changed and names it.
+  chezmoi --source "$DOTFILES_DIR" --no-tty apply < /dev/null
+else
+  chezmoi --source "$DOTFILES_DIR" apply
+fi

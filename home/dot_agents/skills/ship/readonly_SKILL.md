@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Take a PR through review to ready ("full stop") or to merged ("full send"). Use when the user says "full stop" (even as a closing "Full stop.") or "full send", or asks to babysit a PR through review.
+description: Take a PR through review to ready ("full stop") or to merged ("full send"). Use when the user says "full stop" (even as a closing "Full stop.") or "full send", or asks to babysit a PR through review or to clean up after one merges.
 ---
 
 # Ship
@@ -10,7 +10,7 @@ Two escalations past `file-pr`. Never pick one on your own.
 - **Full stop:** the change is finished, proven, green, and reviewed. Stop at
   the merge gate: never merge, enable auto-merge, or push to the default
   branch. If auto-merge is already on, turn it off first and tell the user.
-- **Full send:** the same, then merge it and do its Cleanup steps that only
+- **Full send:** the same, then merge it and do the PR's Cleanup steps that only
   touch this machine, such as `chezmoi apply` (pull the main checkout first).
   Leave the rest, such as `copier update` in apps or a platform workflow run,
   to the user. Back off to full stop, and tell the user, if the change grows to
@@ -32,10 +32,24 @@ still apply, and neither request bypasses a harness approval prompt.
 ## Proof
 
 Proof is evidence you observed in this session. Use the most direct kind:
-reproduce the failure and watch the fix pass it, run the checks CI runs, or add
-one focused test that fails without the fix. For UI, the repo's screenshot
-tests are the proof: update baselines only for intended changes, and say which
-ones changed. Say in the PR description how you proved the change.
+reproduce the failure and watch the fix pass it, run the checks CI runs, or run
+a throwaway test that fails without the fix and passes with it. For UI, the
+repo's screenshot tests are the proof: update baselines only for intended
+changes, and say which ones changed.
+
+Proof is not a permanent test. Commit a test only if it clears the repo's
+testing bar (if it states none: the test catches a realistic regression that
+existing checks miss), and delete throwaway ones, so review rounds don't pile
+up tests. Record the proof in the PR's Verification section (see `file-pr`).
+
+## Pushback
+
+When the user pushes back on an open PR (disagrees, asks for changes, or
+questions the diff), first convert it to a draft (`gh pr ready <pr> --undo`)
+and prefix its title with `WIP:`, so nothing merges it mid-discussion. If it has
+already merged or closed, stop and say so. Once the change is resolved and
+pushed, undo both so CI and review run again. If you answered or disagreed
+instead of making the change, leave both on until the user replies.
 
 ## Waiting in T3 Code
 
@@ -73,14 +87,15 @@ Handle every unresolved thread, whenever it was opened, and checks and comments
 newer than the latest push. Verify each finding against the source. Fix real
 ones in `[review]` commits, prove each fix, and push once per review. Dismiss
 the rest with a one-line reason that leads with the conclusion and cites the
-code or check. Resolve each thread after your reply posts.
+code or check, with no secrets or private details. Resolve each thread after
+your reply posts.
 
 Review loops grow a PR one cheap-looking fix at a time. Prefer the fix that
-deletes or narrows code. Decline unneeded tests, guards for edge cases that
-don't matter, extra compatibility, and small performance costs, and list them
-as follow-ups. When a finding is a heuristic edge case, switch to the
-conservative behavior at once, or decline after the second round on the same
-code.
+deletes or narrows code. Decline unneeded tests (cite the repo's testing bar),
+guards for edge cases that don't matter, extra compatibility, and small
+performance costs, and list them as follow-ups. When a finding is a heuristic
+edge case, switch to the conservative behavior at once, or decline after the
+second round on the same code.
 
 ## Merge gate
 
@@ -94,23 +109,39 @@ All true on the latest commit:
 - The branch is mergeable and up to date with the default branch.
   `watch_pull_request` reports conflicts but not BEHIND, so check that yourself.
 
-Right before merging, fetch, check the gate again, and stop the worktree's
-services (see "Cleanup" in AGENTS.md). If base commits that landed after the
-last green run touch this PR's files, update the branch and wait for green
-again. Squash-merge, and never use `--admin` or another bypass.
+Right before merging, fetch, check the gate again, stop the worktree's services,
+and copy out untracked files you still need (see "Cleanup"). If base commits
+that landed after the last green run touch this PR's files, merge the base in
+and wait for green again. Squash-merge, and never use `--admin` or another
+bypass.
 
 For a stack, `gh stack merge <pr> --yes --squash` merges every PR up to `<pr>`
 in one all-or-nothing step, so check the gate on each one, and stop if that
 range holds a PR this task was not asked to merge. It reads a bare number as a
 stack number first, so stop if `<pr>` is also a stack number.
 
+## Cleanup
+
+When work merges or is dropped:
+
+- Stop the worktree's services: `pitchfork stop dev`, plus
+  `vp run compose:down` if it has Docker services.
+- Copy out untracked files you still need first. T3 Code removes its own
+  worktrees after a merge; remove `wt` ones (`wt remove`) and local branches you
+  made. `mise run repo-prune` clears merged ones in every repo.
+- Close a PR your task superseded, with a comment linking its replacement, and
+  delete its branch. If it was in a stack, repair the stack as `file-pr` says.
+- Tell the user about a PR of yours that can't merge, and offer to close it. A
+  stacked PR merged into a base other than the default branch never reached the
+  default branch; tell them that too.
+
 ## Asking and reporting
 
 Ask only when you cannot continue alone: you cannot prove the change or pass
 the gate, the goal is ambiguous, another PR makes this one obsolete, or the next
-step deletes data, touches production or anything outside the repo beyond full
-send's Cleanup steps, closes a PR this task did not supersede, or force-pushes
-another branch. Use the harness's question tool, with the PR link, the blocker,
+step deletes data, touches production or anything outside the repo beyond the
+Cleanup steps full send allows, closes a PR this task did not supersede, or
+force-pushes another branch. Use the harness's question tool, with the PR link, the blocker,
 and the options, recommended first; a question in a normal message goes unseen.
 If nothing answers, leave the PR unmerged and open your final message with the
 question.
