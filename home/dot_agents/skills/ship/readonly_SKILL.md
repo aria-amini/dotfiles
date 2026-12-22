@@ -33,9 +33,9 @@ still apply, and neither request bypasses a harness approval prompt.
 
 Proof is evidence you observed in this session. Use the most direct kind:
 reproduce the failure and watch the fix pass it, run the checks CI runs, or run
-a throwaway test that fails without the fix. For UI, the repo's screenshot
-tests are the proof: update baselines only for intended changes, and say which
-ones changed.
+a throwaway test that fails without the fix and passes with it. For UI, the
+repo's screenshot tests are the proof: update baselines only for intended
+changes, and say which ones changed.
 
 Proof is not a permanent test. Commit a test only if it clears the repo's
 testing bar (if it states none: the test catches a realistic regression that
@@ -45,8 +45,8 @@ up tests. Record the proof in the PR's Verification section (see `file-pr`).
 ## Pushback
 
 When the user pushes back on an open PR (disagrees, asks for changes, or
-questions the diff), first convert it to a draft (`gh pr ready --undo`) and
-prefix its title with `WIP:`, so nothing merges it mid-discussion. If it has
+questions the diff), first convert it to a draft (`gh pr ready <pr> --undo`)
+and prefix its title with `WIP:`, so nothing merges it mid-discussion. If it has
 already merged or closed, stop and say so. Once the change is resolved and
 pushed, undo both so CI and review run again. If you answered or disagreed
 instead of making the change, leave both on until the user replies.

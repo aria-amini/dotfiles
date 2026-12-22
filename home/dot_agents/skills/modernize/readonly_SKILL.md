@@ -15,9 +15,10 @@ new detached one if that is dirty; never in another thread's.
 
 ## Check for drift
 
-Fetch the base and the PR head, record the head SHA, and read the PR's goal,
-reviews, and full diff. Read what landed on the base since the PR diverged,
-merged and open PRs included:
+Fetch the base and the PR head, record the head SHA, and check that your branch
+contains it, or the push would drop commits. Read the PR's goal, reviews, and
+full diff, and what landed on the base since the PR diverged, merged and open
+PRs included:
 
 - Was the problem already solved or replaced?
 - Did APIs, types, schemas, or ownership boundaries change?
