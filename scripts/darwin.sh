@@ -42,7 +42,7 @@ if ! command -v mise &> /dev/null; then
   install_script https://mise.run
 fi
 
-# github: backends clone private forks. Auth must exist before 'mise install'.
+# git uses gh to sign in to GitHub, and gh stack needs it when dotfiles apply.
 export PATH="$HOME/.local/share/mise/shims:$PATH"
 mise install --quiet github-cli@latest
 if ! mise exec --quiet github-cli@latest -- gh auth status &> /dev/null; then

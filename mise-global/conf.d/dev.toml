@@ -3,8 +3,6 @@
 "node" = "22"
 "vite-plus" = "latest"
 "npm:pnpm" = "latest"
-"npm:corepack" = "latest"
-"npm:oxlint" = "latest"
 "npm:oxfmt" = "latest"
 
 # ── Python ───────────────────────────────────────────────────────
@@ -12,12 +10,7 @@
 "uv" = "latest"
 "pipx:ruff" = "latest"
 
-# ── Lua ──────────────────────────────────────────────────────────
-"github:JohnnyMorganz/StyLua" = "latest"
-
 # ── Other runtimes ───────────────────────────────────────────────
-"rust" = "latest"
-"dotnet" = "10"
 "go" = "1.27"   # also builds caddy-cf on Linux
 
 # ── Databases ────────────────────────────────────────────────────

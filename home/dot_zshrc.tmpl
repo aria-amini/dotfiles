@@ -36,8 +36,6 @@ eval "$("$_mise" activate zsh)"
 unset _mise
 
 # ── Completion ────────────────────────────────────────────────
-# Completions that CLIs install themselves (sentry). Must precede compinit.
-fpath=("$HOME/.local/share/zsh/site-functions" $fpath)
 autoload -Uz compinit
 compinit
 # mise completes its subcommands, task names, and task flags (#USAGE lines).
@@ -80,16 +78,6 @@ lg() {
   return $rc
 }
 alias ls='eza -1 --icons --group-directories-first'
-alias k='kubectl'
-alias tree='erd'
-alias gd='hunk diff --watch'
-
-gr() {
-  local root
-  root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
-  cd "$root"
-}
-
 alias vim='nvim'
 
 function y() {

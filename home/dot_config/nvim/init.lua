@@ -398,7 +398,6 @@ require('conform').setup {
     javascriptreact = { 'vite_plus' },
     json = { 'vite_plus' },
     jsonc = { 'vite_plus' },
-    lua = { 'stylua' },
     markdown = { 'oxfmt' },
     python = { 'ruff_organize_imports', 'ruff_format' },
     toml = { 'vite_plus' },
@@ -410,7 +409,6 @@ require('conform').setup {
 map('<leader>F', function() require('conform').format { async = true } end, '[F]ormat buffer', '')
 
 -- Syntax highlighting
--- stylua: ignore
 local parsers = {
   'bash', 'c', 'css', 'diff', 'gotmpl', 'html', 'javascript', 'json', 'lua',
   'luadoc', 'markdown', 'markdown_inline', 'python', 'query', 'toml', 'tsx',
