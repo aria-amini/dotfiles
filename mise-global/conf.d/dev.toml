@@ -15,7 +15,6 @@
 "go" = "1.27"   # also builds caddy-cf on Linux
 
 # ── Databases ────────────────────────────────────────────────────
-"nix:postgresql_18" = "latest"
 "sqlite" = "latest"
 
 # ── Misc linters and formatters ──────────────────────────────────

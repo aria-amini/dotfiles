@@ -188,7 +188,7 @@ root_plain() {
 }
 
 phase_gum() {
-  export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:$PATH"
+  export PATH="$HOME/.local/bin:$PATH"
   if ! command -v gum > /dev/null 2>&1; then
     local gum_arch
     case "$(uname -m)" in

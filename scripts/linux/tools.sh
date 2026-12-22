@@ -73,11 +73,11 @@ phase_packages() {
       sleep 2
     done
     apt_install 'Installing base packages' \
-      software-properties-common xz-utils zsh curl ca-certificates libcap2-bin procps
+      software-properties-common build-essential zsh curl ca-certificates libcap2-bin procps
     ;;
   pacman)
     pacman_install 'Installing base packages' \
-      xz zsh curl ca-certificates libcap procps-ng
+      base-devel zsh curl ca-certificates libcap procps-ng
     ;;
   esac
   show_version Zsh 1 zsh --version
@@ -130,19 +130,6 @@ phase_github_notice() {
 }
 
 # Dotfiles
-
-phase_nix() {
-  if ! command -v nix > /dev/null 2>&1; then
-    # The managed zshrc already provides the Nix PATH.
-    run_script 'Installing Nix' https://nixos.org/nix/install sh --no-daemon --no-modify-profile
-  fi
-  if [[ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ]]; then
-    # shellcheck source=/dev/null
-    . "$HOME/.nix-profile/etc/profile.d/nix.sh"
-  fi
-  command -v nix > /dev/null 2>&1 || die 'nix not on PATH after install'
-  show_version Nix 2 nix --version
-}
 
 phase_mise_tools() {
   if [[ $SKIP_MANAGED_TOOLS == true ]]; then

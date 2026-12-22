@@ -2,7 +2,7 @@
 # The steps tests/install.sh runs as a normal user inside the container.
 set -Eeuo pipefail
 trap 'printf "Failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
-export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$HOME/.nix-profile/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 
 claude="$HOME/.claude.json"
 pitchfork="$HOME/.config/pitchfork/config.toml"
@@ -30,7 +30,7 @@ TOML
 
 # The transcript's section and check lines, without tool versions.
 progress() {
-  sed -nE -e 's/^  (✓ (Gum|Zsh|Git|Mise|Nix)) {2,}.*/\1/p;t' -e 's/^  ((✓|!) )/\1/p;t' \
+  sed -nE -e 's/^  (✓ (Gum|Zsh|Git|Mise)) {2,}.*/\1/p;t' -e 's/^  ((✓|!) )/\1/p;t' \
     -e '/^(▸ \[|✓ Setup complete|Open a new login session|Optional GitHub sign-in:)/p' "$1"
 }
 
@@ -46,7 +46,7 @@ verify() {
   git --version
   zsh --version
   mise --version
-  nix --version
+  gcc --version
   # A core install must not bring in the managed tools.
   if { MISE_AUTO_INSTALL=false gh --version || MISE_AUTO_INSTALL=false uv --version; } > /dev/null 2>&1; then
     echo 'the core install added managed tools' >&2

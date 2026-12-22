@@ -4,7 +4,6 @@ node_modules
 .git
 .output
 .turbo
-.nix-store
 .local
 .cache
 .docker
@@ -17,7 +16,5 @@ node_modules
 .pulumi
 .venv
 .copilot
-.nix-defexpr
-.nix-profile
 
 !.env*.local

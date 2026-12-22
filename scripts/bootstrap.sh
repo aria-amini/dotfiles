@@ -30,7 +30,7 @@ Options:
   --dry-run          preview bootstrap and setup without an install
   -h, --help         show this help
 
-Linux core installs base packages, bootstrap tools, Nix, and the login shell.
+Linux core installs base packages, bootstrap tools, and the login shell.
 Linux full also installs the managed tools and gh stack.
 Select optional services interactively or with --with (comma-separated).
 

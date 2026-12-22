@@ -7,7 +7,7 @@ source "$DOTFILES_DIR/scripts/common.sh"
 cd "$HOME"
 
 # mise owns every CLI; brew stays out of the bootstrap.
-export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 
 install_script() {
   local url="$1" script rc=0
@@ -51,13 +51,6 @@ if ! mise exec --quiet github-cli@latest -- gh auth status &> /dev/null; then
   else
     echo "gh is not authenticated. Run 'gh auth login --web', then 'mise install'." >&2
   fi
-fi
-
-# nix: backends in the mise config need Nix.
-if ! command -v nix &> /dev/null; then
-  install_script https://nixos.org/nix/install --no-daemon
-  # shellcheck source=/dev/null
-  . "$HOME/.nix-profile/etc/profile.d/nix.sh"
 fi
 
 apply_dotfiles

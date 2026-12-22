@@ -80,7 +80,7 @@ configure_sections() {
   if [[ $PROFILE == full && $INTERACTIVE == true ]]; then
     choose_setup_steps || return $?
   fi
-  SECTIONS=('System|packages git mise nix' 'Dotfiles|dotfiles')
+  SECTIONS=('System|packages git mise' 'Dotfiles|dotfiles')
   if [[ $PROFILE == full ]]; then
     [[ $SKIP_MANAGED_TOOLS == true ]] || SECTIONS+=('Developer Tools|mise_tools')
     local services='' service

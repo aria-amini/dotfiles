@@ -17,5 +17,4 @@ trusted_config_paths = [
 ]
 
 [plugins]
-nix = "https://github.com/jbadeau/mise-nix.git"
 vite-plus = "https://github.com/markmals/mise-vite-plus"

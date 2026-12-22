@@ -9,3 +9,4 @@
 .config/mise/tasks/app/new
 .config/mise/tasks/app/templates.json
 .config/mise/tasks/t3-update
+.config/nix/nix.conf
