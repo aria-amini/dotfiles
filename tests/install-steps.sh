@@ -55,6 +55,7 @@ verify() {
 
   [[ "$(getent passwd smoke | cut -d: -f7)" == "$(command -v zsh)" ]]
   [[ -s $HOME/.zshrc && -s $HOME/.config/mise/config.toml && -s $HOME/AGENTS.md ]]
+  [[ -x $HOME/.config/mise/tasks/get-url ]]
   local kept rerun steps
   for kept in smoke@example.com keep-claude chrome-devtools-mcp-headless; do
     grep -qF "$kept" "$claude"

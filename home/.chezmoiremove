@@ -6,9 +6,6 @@
 .config/nvim/lazy-lock.json
 .config/yazi/package.toml
 .markdownlint.json
-.config/mise/tasks/app/new
-.config/mise/tasks/app/templates.json
-.config/mise/tasks/t3-update
 .config/nix/nix.conf
 {{- /* My old t3 script. T3 Code writes its own command to the same path, so
      remove the file only while it is still the script. */ -}}
