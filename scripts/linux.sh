@@ -70,7 +70,9 @@ run() {
 
 # The spinner would hide a password prompt, so ask before it starts.
 ask_sudo() {
-  sudo -n true 2> /dev/null || sudo -v
+  sudo -n true 2> /dev/null && return
+  [[ $INTERACTIVE == true ]] || { echo "✗ sudo needs a password. Run 'sudo -v', then rerun setup." >&2; return 1; }
+  sudo -v
 }
 
 root() {
@@ -97,8 +99,8 @@ version() {
 is_ready() {
   case "$1" in
   docker) systemctl is-enabled docker && id -nG "$USER" | grep -w docker ;;
-  tailscale) tailscale status ;;
-  pitchfork) systemctl is-enabled caddy-lab ;;
+  tailscale) systemctl is-enabled tailscaled && tailscale status ;;
+  pitchfork) systemctl is-active caddy-lab ;;
   # The desktop app brings its own server and command.
   t3) [[ -f $HOME/.config/systemd/user/t3code.service || -x $HOME/.t3/bin/t3 ]] ;;
   esac > /dev/null 2>&1
