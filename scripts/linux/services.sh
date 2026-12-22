@@ -19,7 +19,7 @@ docker_installed() {
 # Ubuntu derivatives report their own codename; Docker publishes the Ubuntu base codename.
 ubuntu_codename() (
   # shellcheck source=/dev/null
-  . "$HOST_OS_RELEASE"
+  . /etc/os-release
   [[ ${ID:-} == ubuntu || ${ID_LIKE:-} == *ubuntu* ]] || die "Docker setup supports Ubuntu only (found ${ID:-unknown})"
   printf '%s' "${UBUNTU_CODENAME:-$VERSION_CODENAME}"
 )
@@ -182,7 +182,7 @@ phase_pitchfork() {
     return
   fi
   if [[ $SKIP_MANAGED_TOOLS == true ]]; then
-    run 'Installing Pitchfork prerequisites' --live mise install pitchfork go
+    run 'Installing Pitchfork prerequisites' --live mise install pitchfork
   fi
   detail 'Pitchfork installs a boot service and a local TLS certificate authority'
   local pitchfork_bin ca
@@ -234,10 +234,10 @@ install_system_caddy() {
     run_task 'Installing the Cloudflare token' --sudo install -D -m 0600 "$staging/cloudflare.env" "$CADDY_LAB_ETC/cloudflare.env"
     rm -rf -- "$staging" "$token"
   fi
-  build_caddy_cf || return $?
   staging="$(mktemp -d "${TMPDIR:-/tmp}/caddy-lab-XXXXXX")"
   chezmoi execute-template --source "$DOTFILES_DIR/home" \
     < "$source/Caddyfile.tmpl" > "$staging/Caddyfile" || return $?
+  install_caddy "$staging" || return $?
   run_task 'Installing the Caddy config' --sudo install -D -m 0644 "$staging/Caddyfile" "$CADDY_LAB_ETC/Caddyfile"
   rm -rf -- "$staging"
   run_task 'Installing the Pitchfork CA for Caddy' --sudo install -D -m 0644 "$ca" "$CADDY_LAB_ETC/pitchfork-ca.pem"
@@ -248,28 +248,19 @@ install_system_caddy() {
   run_task 'Restarting Caddy' --sudo systemctl restart caddy-lab
 }
 
-# Caddy with the Cloudflare DNS plugin, built from the pinned module in
-# scripts/linux/caddy-cf. go.sum pins every dependency, so the build never trusts
-# an on-demand binary. A root-owned stamp of the module's files skips unchanged
-# rebuilds.
-build_caddy_cf() {
-  local source="$DOTFILES_DIR/scripts/linux/caddy-cf" stamp build
-  stamp="$(cat "$source/go.mod" "$source/go.sum" "$source/main.go" | sha256sum)"
-  stamp="${stamp%% *}"
-  if [[ -x $CADDY_LAB_LIB/caddy && $(cat "$CADDY_LAB_LIB/stamp" 2> /dev/null) == "$stamp" ]]; then
-    ok 'Caddy' 'up to date'
-    return
-  fi
-  build="$(mktemp -d "${TMPDIR:-/tmp}/caddy-cf-XXXXXX")"
-  # go build -C keeps mise out of the repo, whose mise.toml may be untrusted.
-  run 'Building Caddy from source' env GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
-    mise exec go -- go build -C "$source" -trimpath -ldflags='-s -w' \
-    -o "$build/caddy" . || return $?
-  printf '%s\n' "$stamp" > "$build/stamp"
-  run 'Installing Caddy' --sudo install -D -m 0755 "$build/caddy" "$CADDY_LAB_LIB/caddy" || return $?
-  run 'Recording the Caddy build' --sudo install -m 0644 "$build/stamp" "$CADDY_LAB_LIB/stamp" || return $?
-  rm -rf -- "$build"
-  ok 'Caddy' 'built from source'
+# Standard Caddy has no Cloudflare DNS plugin, so this comes from Caddy's own
+# download service, which compiles the plugin in. It always serves the newest
+# Caddy, and its builds have no stable checksum to pin, so keep the installed
+# Caddy unless the new one can read the config.
+install_caddy() {
+  local arch=amd64 staging="$1"
+  [[ "$(uname -m)" != aarch64 ]] || arch=arm64
+  run 'Downloading Caddy' curl -fsSL --retry 3 --connect-timeout 10 -o "$staging/caddy" \
+    "https://caddyserver.com/api/download?os=linux&arch=$arch&p=github.com/caddy-dns/cloudflare" || return $?
+  chmod +x "$staging/caddy"
+  "$staging/caddy" adapt --config "$staging/Caddyfile" > /dev/null \
+    || die 'the downloaded Caddy cannot read the Caddyfile'
+  run_task 'Installing Caddy' --sudo install -D -m 0755 "$staging/caddy" "$CADDY_LAB_LIB/caddy"
 }
 
 setup_t3_browser() {
@@ -299,28 +290,16 @@ phase_t3() {
     return
   fi
   if [[ $SKIP_MANAGED_TOOLS == true ]]; then
-    run 'Installing T3 Code prerequisites' --live mise install node jq
+    run 'Installing T3 Code prerequisites' --live mise install jq
   fi
   detail 'T3 Code installs a systemd user service for pairing remote devices'
-  local node_bin_dir
-  node_bin_dir="$(dirname "$(mise -C "$DOTFILES_DIR" which node)")"
-  if [[ ! -x /usr/bin/g++ ]]; then
-    local manager
-    manager="$(host_package_manager)" || return $?
-    case "$manager" in
-    apt) run_task 'Installing build tools' --sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential ;;
-    pacman)
-      pacman_install 'Installing build tools' base-devel
-      ok 'Installing build tools'
-      ;;
-    esac
-  fi
   local fresh=false
   t3_service_installed || fresh=true
   # An unresolved active version means a broken service, so reinstall to repair it.
   if [[ $fresh == true || -z "$(setup_step_version t3)" ]]; then
-    run_task 'Installing T3 Code' env PATH="$node_bin_dir:/usr/bin:/bin" CC=/usr/bin/gcc CXX=/usr/bin/g++ \
-      NPM_CONFIG_CACHE="$HOME/.cache/npm-t3" "$node_bin_dir/npx" --yes "t3@$T3_VERSION" service install
+    # T3's installer writes the t3 command to ~/.local/bin.
+    T3CODE_VERSION="$T3_VERSION" run_script 'Downloading T3 Code' https://t3.codes/install.sh sh
+    run_task 'Installing the T3 Code service' "$HOME/.local/bin/t3" service install
   fi
   if [[ $fresh == true ]]; then
     NOTES+=($'Pair a device:\n  t3 pair --tailscale --tailscale-serve-port 8443\n  then scan the QR code')

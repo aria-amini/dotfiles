@@ -1,34 +1,17 @@
 **/__pycache__
-{{ $host := includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default "")) -}}
-{{ if eq $host "mac" }}
+{{ if eq .chezmoi.os "darwin" }}
 .config/pitchfork/config.toml
-.local/bin/caddy-health
 .agents/skills/tailnet-publish
-{{ else if ne $host "linux" }}
+{{ else if eq .chezmoi.os "windows" }}
 **
 !.ssh{,/**}
 !.config
 !.config/wezterm{,/**}
-{{ if eq $host "windows" }}
-!.claude.json
-!.claude
-!.claude/skills
-!.agents
-!.agents/skills
-!.agents/skills/browser{,/**}
 {{ end }}
-{{ end }}
-{{ if not (has $host (list "windows" "linux" "mac")) }}
-.claude.json
-{{ end }}
-{{ if ne $host "linux" }}
-.local/bin/chrome-devtools-mcp-headless
-.config/systemd/user/agent-browser*
+{{ if ne .chezmoi.os "linux" }}
 .config/systemd/user/career-ops-scan.*
 {{ end }}
-{{ if eq (includeTemplate "omarchy" .chezmoi) "true" }}
-# Omarchy themes Ghostty and tunes it for Hyprland, and its .bash_profile loads
-# its .bashrc. Keep Omarchy's copies.
+{{ if eq (get (get .chezmoi "osRelease" | default dict) "id" | default "") "omarchy" }}
+# Omarchy themes Ghostty and tunes it for Hyprland. Keep its copy.
 .config/ghostty/config
-.bash_profile
 {{ end }}

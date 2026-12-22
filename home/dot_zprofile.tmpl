@@ -1,6 +1,3 @@
-# Source Nix profile first so nix-installed tools are available
-if [ -e $HOME/.nix-profile/etc/profile.d/nix.sh ]; then . $HOME/.nix-profile/etc/profile.d/nix.sh; fi
-
 case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;
   *) export PATH="$HOME/.local/bin:$PATH" ;;
@@ -12,7 +9,7 @@ case ":$PATH:" in
   *) export PATH="$PNPM_HOME/bin:$PATH" ;;
 esac
 
-{{ if eq (includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default ""))) "linux" -}}
+{{ if eq .chezmoi.os "linux" -}}
 # SSOT for the home server's tailnet address; dev servers bind it so host-side
 # devices can reach them. Projects fall back to `tailscale ip -4`.
 export TAILSCALE_IP="{{ .vm.ip }}"

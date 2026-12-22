@@ -1,4 +1,4 @@
-{{ if eq (includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default ""))) "linux" -}}
+{{ if eq .chezmoi.os "linux" -}}
 #!/usr/bin/env bash
 # Enable the daily career-ops job scan. This runs on every apply, not only when
 # the units change, so an apply without a user session doesn't leave the timer

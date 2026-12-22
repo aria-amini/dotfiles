@@ -2,7 +2,6 @@
 ✓ Zsh
 ✓ Git
 ✓ Mise
-✓ Nix
 ▸ [2/3] Dotfiles
 ✓ Dotfiles               applied
 ▸ [3/3] Summary

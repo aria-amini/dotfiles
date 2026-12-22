@@ -158,7 +158,7 @@ pacman_install() {
 }
 
 pacman_databases_present() {
-  compgen -G "$HOST_PACMAN_SYNC_DIR/core.db" > /dev/null
+  [[ -e /var/lib/pacman/sync/core.db ]]
 }
 
 run_task() {
@@ -188,7 +188,7 @@ root_plain() {
 }
 
 phase_gum() {
-  export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:$PATH"
+  export PATH="$HOME/.local/bin:$PATH"
   if ! command -v gum > /dev/null 2>&1; then
     local gum_arch
     case "$(uname -m)" in

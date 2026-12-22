@@ -14,9 +14,6 @@
       "**Primary use of Claude Code**: software development"
     ]
   },
-  "enabledPlugins": {
-    "lua-lsp@claude-plugins-official": true
-  },
   "model": "opus",
   "permissions": {
     "defaultMode": "auto"

@@ -77,7 +77,7 @@ if [[ -z "$app_port" || "$base_url" != "http://localhost:$app_port" ]]; then
   if ! check "$base_url" "$base_url"; then
     failed=true
     if [[ "$local_ok" == "true" ]]; then
-      echo "    The dev server is up, so the problem is the proxy or DNS. Run: caddy-health" >&2
+      echo "    The dev server is up, so the problem is the proxy or DNS. Run: systemctl status caddy-lab" >&2
     fi
   fi
 fi

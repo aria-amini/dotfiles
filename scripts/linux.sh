@@ -5,7 +5,7 @@ PROFILE="${DOTFILES_PROFILE:-full}"
 ASSUME_YES="${DOTFILES_ASSUME_YES:-false}"
 DOTFILES_DIR="${DOTFILES_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 OPTIONAL_STEPS="${DOTFILES_WITH:-}"
-SKIP_MANAGED_TOOLS="${DOTFILES_SKIP_MANAGED_TOOLS:-false}"
+SKIP_MANAGED_TOOLS=false
 
 source "$DOTFILES_DIR/scripts/common.sh"
 source "$DOTFILES_DIR/scripts/linux/host.sh"
@@ -14,10 +14,6 @@ source "$DOTFILES_DIR/scripts/linux/tools.sh"
 source "$DOTFILES_DIR/scripts/linux/services.sh"
 
 validate_optional_steps() {
-  case "$SKIP_MANAGED_TOOLS" in
-  true | false) ;;
-  *) die 'DOTFILES_SKIP_MANAGED_TOOLS must be true or false' ;;
-  esac
   local step expected
   local -a steps
   printf -v expected '%s, ' "${SETUP_STEPS[@]}"
@@ -40,18 +36,13 @@ choose_setup_steps() {
       ready+=("$row")
       continue
     fi
+    status='Not installed'
     action=Install
-    case "$step" in
-    mise_tools)
-      status="$(managed_tools_status)"
-      [[ $status != *'; sync' ]] || action=Sync
-      status="${status%%;*}"
-      ;;
-    *) status='Not installed' ;;
-    esac
+    if [[ $step == mise_tools ]] && status="$(managed_tools_status)"; then
+      action=Sync
+    fi
     printf -v row '%-20s %-28s %s' "$label" "$status" "$action"
     options+=("$row|$step")
-    [[ $step != mise_tools || $SKIP_MANAGED_TOOLS != true ]] || continue
     ! setup_step_default_selected "$step" "$requested" || selected+=("$row")
   done
   printf -v row '      %-20s %-28s %s' 'Tool' 'Version / Status' 'Action'
@@ -80,7 +71,7 @@ configure_sections() {
   if [[ $PROFILE == full && $INTERACTIVE == true ]]; then
     choose_setup_steps || return $?
   fi
-  SECTIONS=('System|packages git mise nix' 'Dotfiles|dotfiles')
+  SECTIONS=('System|packages git mise' 'Dotfiles|dotfiles')
   if [[ $PROFILE == full ]]; then
     [[ $SKIP_MANAGED_TOOLS == true ]] || SECTIONS+=('Developer Tools|mise_tools')
     local services='' service

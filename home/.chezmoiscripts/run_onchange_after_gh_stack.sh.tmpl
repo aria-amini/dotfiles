@@ -1,0 +1,15 @@
+{{ if and (ne (env "DOTFILES_PROFILE") "core") (ne (env "DOTFILES_SKIP_MANAGED_TOOLS") "true") -}}
+#!/usr/bin/env bash
+# Install the gh-stack extension (`gh stack`), which mise cannot manage. The core
+# profile skips it. Changing the version reruns this script.
+set -euo pipefail
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+# Setup applies dotfiles before it installs mise tools, so gh can be missing here.
+gh --version > /dev/null 2>&1 || mise install --quiet github-cli
+version=v0.3.0
+manifest="${XDG_DATA_HOME:-$HOME/.local/share}/gh/extensions/gh-stack/manifest.yml"
+if [[ "$(grep -csxF -e 'owner: github' -e "tag: $version" -e 'ispinned: true' "$manifest")" != 3 ]]; then
+  gh extension remove gh-stack > /dev/null 2>&1 || true
+  gh extension install github/gh-stack --pin "$version"
+fi
+{{ end -}}

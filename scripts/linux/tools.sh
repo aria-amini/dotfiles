@@ -1,50 +1,13 @@
 #!/usr/bin/env bash
 
-managed_tool_names() {
-  awk '
-    FNR == 1 { tools = 0 }
-    /^\[tools\.("[^"]+"|[A-Za-z0-9_-]+)\][[:space:]]*(#.*)?$/ {
-      name = $0
-      sub(/^\[tools\./, "", name)
-      sub(/\].*$/, "", name)
-      gsub(/"/, "", name)
-      if (!seen[name]++) print name
-    }
-    /^\[tools\]/ { tools = 1; next }
-    /^\[/ { tools = 0 }
-    tools && /^[[:space:]]*("[^"]+"|[A-Za-z0-9_-]+)[[:space:]]*=/ {
-      sub(/[[:space:]]*=.*/, "")
-      gsub(/["[:space:]]/, "")
-      if (!seen[$0]++) print
-    }
-  ' "$DOTFILES_DIR/mise-global/config.toml" "$DOTFILES_DIR"/mise-global/conf.d/*.toml
-}
-
+# Prints how many of the repo's tools are installed. Fails when mise is missing.
 managed_tools_status() {
-  local -a catalog=()
-  mapfile -t catalog < <(managed_tool_names)
-  local count=${#catalog[@]} tools name installed=0
-  local -A available=()
-  if ! command -v mise > /dev/null 2>&1; then
-    printf '0/%s installed; install' "$count"
-    return
-  fi
-  if ! tools="$(MISE_COLOR=false mise_probe mise ls --installed --no-header 2> /dev/null)"; then
-    printf '?/%s installed; sync' "$count"
-    return
-  fi
-  while read -r name _; do
-    [[ -n $name ]] || continue
-    available["$name"]=true
-  done <<< "$tools"
-  for name in "${catalog[@]}"; do
-    [[ ${available[$name]:-false} == false ]] || installed=$((installed + 1))
-  done
-  if [[ $installed == "$count" ]]; then
-    printf '%s/%s installed; sync' "$installed" "$count"
-  else
-    printf '%s/%s installed; install' "$installed" "$count"
-  fi
+  local tools missing
+  tools="$(MISE_CONFIG_DIR="$DOTFILES_DIR/mise-global" MISE_AUTO_INSTALL=false \
+    timeout 10 mise ls --global --no-header 2> /dev/null)" || { printf 'Not installed'; return 1; }
+  missing="$(grep -c '(missing)' <<< "$tools" || true)"
+  tools="$(wc -l <<< "$tools")"
+  printf '%s/%s installed' "$((tools - missing))" "$tools"
 }
 
 git_at_least() {
@@ -73,11 +36,11 @@ phase_packages() {
       sleep 2
     done
     apt_install 'Installing base packages' \
-      software-properties-common xz-utils zsh curl ca-certificates libcap2-bin procps
+      software-properties-common build-essential zsh curl ca-certificates libcap2-bin procps
     ;;
   pacman)
     pacman_install 'Installing base packages' \
-      xz zsh curl ca-certificates libcap procps-ng
+      base-devel zsh curl ca-certificates libcap procps-ng
     ;;
   esac
   show_version Zsh 1 zsh --version
@@ -131,24 +94,7 @@ phase_github_notice() {
 
 # Dotfiles
 
-phase_nix() {
-  if ! command -v nix > /dev/null 2>&1; then
-    # The managed zshrc already provides the Nix PATH.
-    run_script 'Installing Nix' https://nixos.org/nix/install sh --no-daemon --no-modify-profile
-  fi
-  if [[ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ]]; then
-    # shellcheck source=/dev/null
-    . "$HOME/.nix-profile/etc/profile.d/nix.sh"
-  fi
-  command -v nix > /dev/null 2>&1 || die 'nix not on PATH after install'
-  show_version Nix 2 nix --version
-}
-
 phase_mise_tools() {
-  if [[ $SKIP_MANAGED_TOOLS == true ]]; then
-    detail 'Managed tools skipped (debug)'
-    return
-  fi
   run 'Installing managed tools' --live mise install
   ok 'Managed tools' 'up to date'
 }

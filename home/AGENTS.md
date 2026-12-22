@@ -84,7 +84,9 @@ My apps live in `~/apps`, next to two shared repos:
 
 - `aria-amini/toolkit`: the Copier app templates (`tanstack`, `astro`) and the
   `@aamini/config` package. Start new apps with
-  `copier copy --trust https://github.com/aria-amini/toolkit <dir>`. Fix shared
+  `copier copy --trust https://github.com/aria-amini/toolkit <dir>`. When I ask
+  for its GitHub repo, make it public and copy the merge settings and `main`
+  ruleset from `aria-amini/dotfiles`, requiring the app's own CI jobs. Fix shared
   tooling here, then run `copier update --trust` in each app, rather than
   patching one app.
 - `aria-amini/infra`: the platform. OpenBao on Railway holds every app's

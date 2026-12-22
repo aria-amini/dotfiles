@@ -1,0 +1,20 @@
+# Paths these dotfiles used to deploy. Delete this file once every machine has
+# applied it.
+.agents/skills/browser
+.agents/skills/data-ssot
+.agents/skills/file-pr/scripts
+.config/nvim/lua
+.config/nvim/lazy-lock.json
+.config/yazi/package.toml
+.markdownlint.json
+.config/nix/nix.conf
+.config/systemd/user/agent-browser*
+.local/bin/caddy-health
+.local/bin/chrome-devtools-mcp-headless
+.local/bin/pitchfork-register
+{{- /* My old t3 script. T3 Code writes its own command to the same path, so
+     remove the file only while it is still the script. */ -}}
+{{- $t3 := joinPath .chezmoi.homeDir ".local/bin/t3" }}
+{{- if stat $t3 }}{{ if contains "cannot launch the active runtime" (include $t3) }}
+.local/bin/t3
+{{- end }}{{ end }}

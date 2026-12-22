@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Preview a file or directory in fzf's preview window. Directories use
-# erdtree, text uses bat, and binary files (images included) show their type.
+# Preview a file or directory in fzf's preview window. Directories list their
+# contents, text uses bat, and binary files (images included) show their type.
 
 if [[ $# -ne 1 ]]; then
   >&2 echo "usage: $0 FILENAME[:LINENO][:IGNORED]"
@@ -24,7 +24,7 @@ fi
 type=$(file --brief --dereference --mime -- "$file")
 
 if [[ -d $file ]] || [[ $type =~ directory ]]; then
-  erd -- "$file"
+  ls -A -- "$file"
   exit
 fi
 

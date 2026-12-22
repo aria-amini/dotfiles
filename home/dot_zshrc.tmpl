@@ -1,6 +1,7 @@
 # ── Environment ───────────────────────────────────────────────
 export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_DATA_HOME="$HOME/.local/share"
+export RIPGREP_CONFIG_PATH="$XDG_CONFIG_HOME/ripgrep/config"
 export EDITOR='nvim'
 export VISUAL='nvim'
 if (( ! $+commands[infocmp] )) || [[ -z "$TERM" ]] || ! infocmp "$TERM" >/dev/null 2>&1; then
@@ -35,8 +36,6 @@ eval "$("$_mise" activate zsh)"
 unset _mise
 
 # ── Completion ────────────────────────────────────────────────
-# Completions that CLIs install themselves (sentry). Must precede compinit.
-fpath=("$HOME/.local/share/zsh/site-functions" $fpath)
 autoload -Uz compinit
 compinit
 # mise completes its subcommands, task names, and task flags (#USAGE lines).
@@ -78,35 +77,9 @@ lg() {
   fi
   return $rc
 }
-alias ls='eza -1 --icons --group-directories-first'
-alias k='kubectl'
-alias tree='erd'
-alias gd='hunk diff --watch'
-
-gr() {
-  local root
-  root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
-  cd "$root"
-}
-
-nvim()
-{
-    local nvim_new_dir_file="${XDG_CACHE_HOME:-$HOME/.cache}/nvim/newdir"
-    mkdir -p "$(dirname "$nvim_new_dir_file")"
-    rm -f "$nvim_new_dir_file"
-
-    NVIM_NEW_DIR_FILE="$nvim_new_dir_file" command nvim "$@"
-
-    if [ -f "$nvim_new_dir_file" ]; then
-            local nvim_new_dir="$(cat "$nvim_new_dir_file")"
-            rm -f "$nvim_new_dir_file" > /dev/null
-
-            if [ -n "$nvim_new_dir" ] && [ -d "$nvim_new_dir" ]; then
-                    cd "$nvim_new_dir"
-            fi
-    fi
-}
-
+# Only in a terminal: elsewhere, such as in agent shells, eza waits for file
+# names on its input and a plain ls hangs.
+[[ -t 0 ]] && (( $+commands[eza] )) && alias ls='eza -1 --icons --group-directories-first'
 alias vim='nvim'
 
 function y() {
