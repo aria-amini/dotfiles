@@ -19,14 +19,6 @@
     "branch": "main",
     "commit": "98faae31e9be1cc054ae63485e58ceb185efcad0"
   },
-  "nvim-lint": {
-    "branch": "master",
-    "commit": "a219b2c9e5b4765e5c845aba119dad55806fcaf1"
-  },
-  "nvim-lspconfig": {
-    "branch": "master",
-    "commit": "292f44408498103c47996ff5c18fd366293840d8"
-  },
   "nvim-origami": {
     "branch": "main",
     "commit": "f15aad8c58ef24b98ffe241ff52f9dfd74cff591"

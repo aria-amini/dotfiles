@@ -49,20 +49,6 @@ vim.o.confirm = true
 
 vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>')
 
-vim.diagnostic.config {
-  update_in_insert = false,
-  severity_sort = true,
-  float = { border = 'rounded', source = 'if_many' },
-  underline = { severity = vim.diagnostic.severity.ERROR },
-
-  virtual_text = true,
-  virtual_lines = false,
-  -- Open the float when jumping with `[d` and `]d`
-  jump = { float = true },
-}
-
-vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostic [Q]uickfix list' })
-
 vim.keymap.set('t', '<Esc><Esc>', '<C-\\><C-n>', { desc = 'Exit terminal mode' })
 
 vim.keymap.set('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left window' })
@@ -104,17 +90,6 @@ vim.api.nvim_create_autocmd('ColorScheme', {
 })
 vim.o.background = 'dark'
 vim.cmd.colorscheme 'catppuccin'
-
--- Complete as you type from the language server. <C-y> accepts, <Tab> moves
--- through a snippet, and <C-x><C-f> completes a path.
-vim.o.autocomplete = true
-vim.o.complete = 'o'
-vim.o.completeopt = 'menuone,noselect,popup,fuzzy'
-vim.api.nvim_create_autocmd('LspAttach', {
-  desc = 'Expand snippets and add imports when a completion is accepted',
-  group = vim.api.nvim_create_augroup('lsp-completion', { clear = true }),
-  callback = function(ev) vim.lsp.completion.enable(true, ev.data.client_id, ev.buf) end,
-})
 
 local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
@@ -189,40 +164,26 @@ require('lazy').setup({
   {
     'chrisgrieser/nvim-origami',
     event = 'VeryLazy',
-    opts = {
-      -- built-in autoFold disabled: it calls vim.lsp.foldclose before the LSP
-      -- fold state exists, so it silently no-ops (see LspNotify autocmd below)
-      autoFold = { enabled = false },
-    },
-
+    opts = {},
     init = function()
       vim.opt.foldlevel = 99
       vim.opt.foldlevelstart = 99
 
-      vim.api.nvim_create_autocmd('LspNotify', {
-        desc = 'Autofold imports on file open',
+      -- origami's own autoFold needs a language server.
+      vim.api.nvim_create_autocmd('BufReadPost', {
+        desc = 'Fold imports when a file opens',
         group = vim.api.nvim_create_augroup('autofold-imports', { clear = true }),
-        callback = function(ctx)
-          if ctx.data.method ~= 'textDocument/didOpen' then return end
-          if vim.bo[ctx.buf].buftype ~= '' then return end
-          vim.schedule(function()
-            local client = vim.lsp.get_clients({ bufnr = ctx.buf, id = ctx.data.client_id })[1]
-            if not client or not client:supports_method 'textDocument/foldingRange' then return end
-            local winid = vim.fn.bufwinid(ctx.buf)
-            if winid == -1 then return end
-            local tries = 0
-            local function try()
-              if not vim.api.nvim_win_is_valid(winid) or vim.api.nvim_win_get_buf(winid) ~= ctx.buf then return end
-              tries = tries + 1
-              local closed = vim.api.nvim_win_call(winid, function()
-                vim.fn.foldlevel(1)
-                pcall(vim.lsp.foldclose, 'imports', winid)
-                return vim.fn.foldclosed(1)
-              end)
-              if closed == -1 and tries < 10 then vim.defer_fn(try, 200) end
-            end
-            try()
-          end)
+        callback = function(ev)
+          vim.defer_fn(function()
+            local win = vim.fn.bufwinid(ev.buf)
+            if win == -1 or vim.wo[win].foldmethod ~= 'expr' then return end
+            vim.api.nvim_win_call(win, function()
+              for lnum = 1, vim.fn.line '$' do
+                local import = vim.fn.getline(lnum):find '^import%s' or vim.fn.getline(lnum):find '^from%s'
+                if import and vim.fn.foldlevel(lnum) > 0 and vim.fn.foldclosed(lnum) == -1 then vim.cmd(lnum .. 'foldclose') end
+              end
+            end)
+          end, 200)
         end,
       })
     end,
@@ -304,7 +265,6 @@ require('lazy').setup({
     opts = {},
   },
 
-
   -- Git
   { -- Adds git related signs to the gutter, as well as utilities for managing changes
     'lewis6991/gitsigns.nvim',
@@ -362,144 +322,7 @@ require('lazy').setup({
     },
   },
 
-  -- Language servers, formatting, and linting
-  {
-    'neovim/nvim-lspconfig',
-    config = function()
-      vim.api.nvim_create_autocmd('LspAttach', {
-        group = vim.api.nvim_create_augroup('kickstart-lsp-attach', { clear = true }),
-        callback = function(event)
-          local map = function(keys, func, desc, mode)
-            mode = mode or 'n'
-            vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = 'LSP: ' .. desc })
-          end
-
-          map('gR', vim.lsp.buf.rename, '[R]e[n]ame')
-          map('gA', vim.lsp.buf.code_action, '[G]oto Code [A]ction', { 'n', 'x' })
-
-          local client = vim.lsp.get_client_by_id(event.data.client_id)
-          if client and client:supports_method('textDocument/documentHighlight', event.buf) then
-            local highlight_augroup = vim.api.nvim_create_augroup('kickstart-lsp-highlight', { clear = false })
-            vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
-              buffer = event.buf,
-              group = highlight_augroup,
-              callback = vim.lsp.buf.document_highlight,
-            })
-
-            vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
-              buffer = event.buf,
-              group = highlight_augroup,
-              callback = vim.lsp.buf.clear_references,
-            })
-
-            vim.api.nvim_create_autocmd('LspDetach', {
-              group = vim.api.nvim_create_augroup('kickstart-lsp-detach', { clear = true }),
-              callback = function(event2)
-                vim.lsp.buf.clear_references()
-                vim.api.nvim_clear_autocmds { group = 'kickstart-lsp-highlight', buffer = event2.buf }
-              end,
-            })
-          end
-
-          if client and client:supports_method('textDocument/inlayHint', event.buf) then
-            map('<leader>th', function() vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled { bufnr = event.buf }) end, '[T]oggle Inlay [H]ints')
-          end
-        end,
-      })
-
-      local function vite_root(bufnr, on_dir)
-        local filename = vim.api.nvim_buf_get_name(bufnr)
-        local root = vim.fs.root(filename, 'vite.config.ts')
-        if root then on_dir(root) end
-      end
-
-      local function vite_plus_bin(root, name) return vim.fs.joinpath(root, 'node_modules', 'vite-plus', 'bin', name) end
-
-      ---@type table<string, vim.lsp.Config>
-      local servers = {
-        -- Web / TypeScript
-        -- TypeScript 7's tsc is the native language server. lspconfig's tsgo
-        -- default runs the preview-only `tsgo` binary, so point it at tsc.
-        -- It must not format: oxfmt is the formatter, and conform's
-        -- lsp_format='fallback' would let both run with tsc landing last.
-        tsgo = {
-          cmd = { 'tsc', '--lsp', '--stdio' },
-          on_attach = function(client)
-            client.server_capabilities.documentFormattingProvider = false
-            client.server_capabilities.documentRangeFormattingProvider = false
-          end,
-        },
-        oxlint = {
-          cmd = function(dispatchers, config) return vim.lsp.rpc.start({ vite_plus_bin(config.root_dir, 'oxlint'), '--lsp' }, dispatchers) end,
-          root_dir = vite_root,
-          settings = {
-            configPath = './vite.config.ts',
-            fixKind = 'safe_fix',
-            typeAware = true,
-            unusedDisableDirectives = 'deny',
-          },
-        },
-        oxfmt = {
-          cmd = function(dispatchers, config) return vim.lsp.rpc.start({ vite_plus_bin(config.root_dir, 'oxfmt'), '--lsp' }, dispatchers) end,
-          root_dir = vite_root,
-          init_options = {
-            settings = {
-              ['fmt.configPath'] = './vite.config.ts',
-              run = 'onSave',
-            },
-          },
-        },
-        tailwindcss = {},
-        html = {},
-        cssls = {},
-        jsonls = {
-          filetypes = { 'json', 'jsonc', 'json5' },
-        },
-
-        -- Python
-        basedpyright = {},
-        ruff = {},
-
-        -- Lua
-        lua_ls = {
-          on_init = function(client)
-            if client.workspace_folders then
-              local path = client.workspace_folders[1].name
-              if path ~= vim.fn.stdpath 'config' and (vim.uv.fs_stat(path .. '/.luarc.json') or vim.uv.fs_stat(path .. '/.luarc.jsonc')) then return end
-            end
-
-            client.config.settings.Lua = vim.tbl_deep_extend('force', client.config.settings.Lua, {
-              runtime = {
-                version = 'LuaJIT',
-                path = { 'lua/?.lua', 'lua/?/init.lua' },
-              },
-              workspace = {
-                checkThirdParty = false,
-                -- NOTE: this is a lot slower and will cause issues when working on your own configuration.
-                --  See https://github.com/neovim/nvim-lspconfig/issues/3189
-                library = vim.tbl_extend('force', vim.api.nvim_get_runtime_file('', true), {
-                  '${3rd}/luv/library',
-                  '${3rd}/busted/library',
-                }),
-              },
-            })
-          end,
-          settings = {
-            Lua = {},
-          },
-        },
-
-        -- TOML
-        taplo = {},
-      }
-
-      -- Tools are installed by mise; Neovim only configures and enables them.
-      for name, server in pairs(servers) do
-        vim.lsp.config(name, server)
-        vim.lsp.enable(name)
-      end
-    end,
-  },
+  -- Formatting
 
   {
     'stevearc/conform.nvim',
@@ -508,54 +331,39 @@ require('lazy').setup({
     keys = {
       {
         '<leader>F',
-        function() require('conform').format { async = true, lsp_format = 'fallback' } end,
+        function() require('conform').format { async = true } end,
         mode = '',
         desc = '[F]ormat buffer',
       },
     },
     opts = {
       notify_on_error = false,
-      format_on_save = {
-        timeout_ms = 2000,
-        lsp_format = 'fallback',
+      format_on_save = { timeout_ms = 2000 },
+      formatters = {
+        -- The project's own formatter, with the settings in its vite.config.ts.
+        vite_plus = {
+          command = 'vp',
+          args = { 'fmt', '--stdin-filepath', '$FILENAME' },
+          cwd = function(_, ctx) return vim.fs.root(ctx.filename, 'vite.config.ts') end,
+          require_cwd = true,
+        },
       },
       formatters_by_ft = {
+        css = { 'vite_plus' },
+        html = { 'vite_plus' },
+        javascript = { 'vite_plus' },
+        javascriptreact = { 'vite_plus' },
+        json = { 'vite_plus' },
+        jsonc = { 'vite_plus' },
         lua = { 'stylua' },
         markdown = { 'oxfmt' },
         python = { 'ruff_organize_imports', 'ruff_format' },
+        toml = { 'vite_plus' },
+        typescript = { 'vite_plus' },
+        typescriptreact = { 'vite_plus' },
         yaml = { 'oxfmt' },
       },
     },
-  },
-  { -- Linting
-    'mfussenegger/nvim-lint',
-    event = { 'BufReadPre', 'BufNewFile' },
-    config = function()
-      local lint = require 'lint'
-      lint.linters['markdownlint-cli2'].args = {
-        '--config',
-        vim.fn.expand '~/.markdownlint.json',
-        '-',
-      }
-      lint.linters_by_ft = {
-        dockerfile = { 'hadolint' },
-        json = { 'jsonlint' },
-        markdown = { 'markdownlint-cli2' },
-        python = { 'ruff' },
-        terraform = { 'tflint', 'terraform_validate' },
-      }
-
-      local lint_augroup = vim.api.nvim_create_augroup('lint', { clear = true })
-      vim.api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost', 'InsertLeave' }, {
-        group = lint_augroup,
-        callback = function()
-          -- Only run the linter in buffers that you can modify in order to
-          -- avoid superfluous noise, notably within the handy LSP pop-ups that
-          -- describe the hovered symbol using Markdown.
-          if vim.bo.modifiable then lint.try_lint() end
-        end,
-      })
-    end,
   },
 
   -- Pickers, dashboard, and terminal windows
@@ -580,7 +388,6 @@ require('lazy').setup({
       scope = { enabled = true },
       scroll = { enabled = true },
       statuscolumn = { enabled = true },
-      words = { enabled = true },
       styles = {
         notification = {
           -- wo = { wrap = true } -- Wrap notifications
@@ -657,8 +464,6 @@ require('lazy').setup({
       { '<leader>sb', function() Snacks.picker.lines() end, desc = 'Buffer Lines' },
       { '<leader>sc', function() Snacks.picker.command_history() end, desc = 'Command History' },
       { '<leader>sC', function() Snacks.picker.commands() end, desc = 'Commands' },
-      { '<leader>sd', function() Snacks.picker.diagnostics() end, desc = 'Diagnostics' },
-      { '<leader>sD', function() Snacks.picker.diagnostics_buffer() end, desc = 'Buffer Diagnostics' },
       { '<leader>sh', function() Snacks.picker.help() end, desc = 'Help Pages' },
       { '<leader>sH', function() Snacks.picker.highlights() end, desc = 'Highlights' },
       { '<leader>si', function() Snacks.picker.icons() end, desc = 'Icons' },
@@ -672,15 +477,6 @@ require('lazy').setup({
       { '<leader>sR', function() Snacks.picker.resume() end, desc = 'Resume' },
       { '<leader>su', function() Snacks.picker.undo() end, desc = 'Undo History' },
       { '<leader>uC', function() Snacks.picker.colorschemes() end, desc = 'Colorschemes' },
-      -- LSP
-      { 'gd', function() Snacks.picker.lsp_definitions() end, desc = 'Goto Definition' },
-      { 'gD', function() Snacks.picker.lsp_declarations() end, desc = 'Goto Declaration' },
-      { 'gr', function() Snacks.picker.lsp_references() end, nowait = true, desc = 'References' },
-      { 'gI', function() Snacks.picker.lsp_implementations() end, desc = 'Goto Implementation' },
-      { 'gy', function() Snacks.picker.lsp_type_definitions() end, desc = 'Goto T[y]pe Definition' },
-      { 'gai', function() Snacks.picker.lsp_incoming_calls() end, desc = 'C[a]lls Incoming' },
-      { 'gao', function() Snacks.picker.lsp_outgoing_calls() end, desc = 'C[a]lls Outgoing' },
-      { '<leader>ss', function() Snacks.picker.lsp_symbols() end, desc = 'LSP Symbols' },
       -- Other
       { '<leader>z', function() Snacks.zen() end, desc = 'Toggle Zen Mode' },
       { '<leader>Z', function() Snacks.zen.zoom() end, desc = 'Toggle Zoom' },
@@ -694,8 +490,6 @@ require('lazy').setup({
       { '<leader>un', function() Snacks.notifier.hide() end, desc = 'Dismiss All Notifications' },
       { '<c-/>', function() Snacks.terminal() end, desc = 'Toggle Terminal' },
       { '<c-_>', function() Snacks.terminal() end, desc = 'which_key_ignore' },
-      { ']]', function() Snacks.words.jump(vim.v.count1) end, desc = 'Next Reference', mode = { 'n', 't' } },
-      { '[[', function() Snacks.words.jump(-vim.v.count1) end, desc = 'Prev Reference', mode = { 'n', 't' } },
       {
         '<leader>N',
         desc = 'Neovim News',
@@ -734,12 +528,10 @@ require('lazy').setup({
           Snacks.toggle.option('spell', { name = 'Spelling' }):map '<leader>us'
           Snacks.toggle.option('wrap', { name = 'Wrap' }):map '<leader>uw'
           Snacks.toggle.option('relativenumber', { name = 'Relative Number' }):map '<leader>uL'
-          Snacks.toggle.diagnostics():map '<leader>ud'
           Snacks.toggle.line_number():map '<leader>ul'
           Snacks.toggle.option('conceallevel', { off = 0, on = vim.o.conceallevel > 0 and vim.o.conceallevel or 2 }):map '<leader>uc'
           Snacks.toggle.treesitter():map '<leader>uT'
           Snacks.toggle.option('background', { off = 'light', on = 'dark', name = 'Dark Background' }):map '<leader>ub'
-          Snacks.toggle.inlay_hints():map '<leader>uh'
           Snacks.toggle.indent():map '<leader>ug'
           Snacks.toggle.dim():map '<leader>uD'
         end,
