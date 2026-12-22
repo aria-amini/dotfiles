@@ -788,6 +788,7 @@ SKIP_MANAGED_TOOLS=true
 run() { printf '%s\n' "$*"; }
 run_task() { :; }
 root_plain() { return 1; }
+install_system_caddy() { :; }
 mise() { printf '/tools/node/bin/node\n'; }
 mkdir -p "$HOME/.local/state/pitchfork/proxy"
 touch "$HOME/.local/state/pitchfork/proxy/ca.pem"
@@ -795,7 +796,7 @@ phase_pitchfork
 phase_t3
 """)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "--live mise install pitchfork" in result.stdout
+    assert "--live mise install pitchfork go" in result.stdout
     assert "--live mise install node jq" in result.stdout
 
 

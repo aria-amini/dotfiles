@@ -1,0 +1,52 @@
+# Rendered to /etc/caddy-lab/Caddyfile by the setup's Pitchfork step. Caddy runs
+# as the caddy-lab system service, out of reach of agents, which run as the
+# login user. With the admin API off, an agent on this machine cannot rewrite
+# the config at runtime either.
+{
+	admin off
+	storage file_system /var/lib/caddy-lab
+	auto_https disable_redirects
+	skip_install_trust
+	persist_config off
+}
+
+https://*.{{ .proxy.tld }} {
+	bind {env.CADDY_BIND}
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	@health {
+		host caddy-health.{{ .proxy.tld }}
+		path /healthz
+	}
+	respond @health "ok" 200
+	# The jobs dashboard is served only at jobs.ariaamini.com (below); its
+	# Pitchfork dev name stays internal to that site.
+	@jobs host jobs.{{ .proxy.tld }}
+	respond @jobs 404
+	reverse_proxy https://127.0.0.1:9443 {
+		header_up Host {host}
+		transport http {
+			tls_trust_pool file /etc/caddy-lab/pitchfork-ca.pem
+			tls_server_name {host}
+		}
+	}
+}
+
+# The career-ops dashboard is a tool, not an app under test, so it gets a name
+# outside the dev wildcard, which refuses its dev name. Requests go through the
+# Pitchfork proxy as that dev host, so an idle dashboard still starts on the
+# next request.
+https://jobs.ariaamini.com {
+	bind {env.CADDY_BIND}
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	reverse_proxy https://127.0.0.1:9443 {
+		header_up Host jobs.{{ .proxy.tld }}
+		transport http {
+			tls_trust_pool file /etc/caddy-lab/pitchfork-ca.pem
+			tls_server_name jobs.{{ .proxy.tld }}
+		}
+	}
+}

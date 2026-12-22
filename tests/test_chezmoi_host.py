@@ -71,14 +71,14 @@ def test_host_kind(host: str, os: str, osrelease: str) -> None:
         (
             "linux",
             {
-                ".config/caddy-lab": False,
+                ".local/bin/caddy-health": False,
                 ".agents/skills/tailnet-publish": False,
             },
         ),
         (
             "mac",
             {
-                ".config/caddy-lab": True,
+                ".local/bin/caddy-health": True,
                 ".agents/skills/tailnet-publish": True,
             },
         ),

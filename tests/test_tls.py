@@ -83,7 +83,7 @@ def test_tls_modifier_preserves_other_configuration(
     before = tomllib.loads(config)
     rendered = apply(config)
     after = tomllib.loads(rendered)
-    assert after["daemons"].pop("tls")["retry"] is True
+    assert "tls" not in after.get("daemons", {})
     for table, values in MANAGED_SETTINGS.items():
         for key, value in values.items():
             assert after["settings"][table][key] == value
@@ -98,8 +98,6 @@ def test_tls_modifier_preserves_other_configuration(
             config_table.pop("settings", None)
     if "daemons" in before:
         before["daemons"].pop("tls", None)
-    else:
-        before["daemons"] = {}
     assert after == before
     assert apply(rendered) == rendered
 
@@ -116,47 +114,33 @@ def test_tls_modifier_rejects_invalid_input_without_output(
     assert target.read_text() == invalid
 
 
-def test_caddy_start_uses_live_address_and_local_token(linux: Shell) -> None:
+def test_caddy_start_binds_the_tailscale_address(linux: Shell) -> None:
     result = linux(r"""
-mkdir -p "$HOME/.config/personal-secrets" "$HOME/.local/share/caddy-cf"
-printf 'export CF_API_TOKEN=local-token\n' > "$HOME/.config/personal-secrets/caddy.env"
-cat > "$HOME/.local/share/caddy-cf/caddy-cf" <<'CADDY'
+export CADDY_LAB_LIB="$HOME/lib"
+mkdir -p "$CADDY_LAB_LIB"
+cat > "$CADDY_LAB_LIB/caddy" <<'CADDY'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $CADDY_BIND == 100.64.0.2 ]]
-[[ $CF_API_TOKEN == local-token ]]
-[[ $# == 3 && $1 == run && $2 == --config ]]
-[[ $3 == "$HOME/.config/caddy-lab/Caddyfile" ]]
+[[ "$*" == "run --config /etc/caddy-lab/Caddyfile" ]]
 printf started > "$HOME/started"
 CADDY
-chmod +x "$HOME/.local/share/caddy-cf/caddy-cf"
-export CF_API_TOKEN=old
-tailscale() { printf '100.64.0.2\n'; }
-ip() { printf '    inet 100.64.0.2/32 scope global tailscale0\n'; }
-export -f tailscale ip
-bash "$DOTFILES_DIR/home/dot_local/bin/executable_caddy-start"
+chmod +x "$CADDY_LAB_LIB/caddy"
+# The first lookup fails, as it does before Tailscale creates its interface.
+ip() {
+  [[ -e $HOME/tried ]] || { touch "$HOME/tried"; return 1; }
+  printf '5: tailscale0    inet 100.64.0.2/32 scope global tailscale0\n'
+}
+export -f ip
+bash "$DOTFILES_DIR/scripts/linux/caddy/start"
 test -s "$HOME/started"
 """)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_caddy_start_requires_enrollment(linux: Shell) -> None:
-    result = linux('bash "$DOTFILES_DIR/home/dot_local/bin/executable_caddy-start"')
-    assert result.returncode != 0
-    assert "caddy.env is missing or empty" in result.stderr
-
-
-def test_caddy_start_rejects_empty_token(linux: Shell) -> None:
-    result = linux("""
-mkdir -p "$HOME/.config/personal-secrets"
-printf 'export CF_API_TOKEN=\\n' > "$HOME/.config/personal-secrets/caddy.env"
-CF_API_TOKEN=inherited bash "$DOTFILES_DIR/home/dot_local/bin/executable_caddy-start"
-""")
-    assert result.returncode != 0
-    assert "local CF_API_TOKEN is empty" in result.stderr
-
-
-def test_pitchfork_setup_starts_supervisor_and_trusts_ca(linux: Shell) -> None:
+def test_pitchfork_setup_starts_supervisor_and_trusts_ca(
+    linux: Shell, tmp_path: Path
+) -> None:
     result = linux("""
 host_has_systemd() { return 0; }
 SKIP_MANAGED_TOOLS=false
@@ -166,6 +150,7 @@ mkdir -p "$XDG_STATE_HOME/pitchfork/proxy"
 touch "$XDG_STATE_HOME/pitchfork/proxy/ca.pem"
 run_task() { shift; [[ $1 != --sudo ]] || shift; printf '%s\n' "$*" >> "$HOME/calls"; }
 mise() { [[ "$*" == "which pitchfork" ]] && printf 'pitchfork\n'; }
+install_system_caddy() { printf 'caddy %s\n' "$1" >> "$HOME/calls"; }
 pitchfork() {
   case "$1 $2" in
   'supervisor status') return 1 ;;
@@ -176,16 +161,17 @@ phase_pitchfork
 cat "$HOME/calls"
 """)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert result.stdout.splitlines()[-4:] == [
+    assert result.stdout.splitlines()[-5:] == [
         "loginctl enable-linger tester",
         "pitchfork boot enable",
         "pitchfork supervisor start",
         "pitchfork proxy trust",
+        "caddy " + str(tmp_path / "state/pitchfork/proxy/ca.pem"),
     ]
 
 
 CADDY_BUILD_STUBS = r"""
-CADDY_CF_DIR="$HOME/caddy-cf"
+CADDY_LAB_LIB="$HOME/lib"
 # Setup runs mise through env, so the stub must be a file on PATH.
 mkdir -p "$HOME/bin"
 cat > "$HOME/bin/mise" <<'MISE'
@@ -200,35 +186,23 @@ chmod +x "${@: -2:1}"
 MISE
 chmod +x "$HOME/bin/mise"
 PATH="$HOME/bin:$PATH"
-sysctl() {
-  [[ "$*" == '-n net.ipv4.ip_unprivileged_port_start' ]]
-  printf '%s\n' "$FIRST_PORT"
-}
+# The binary goes to a root-owned path; record each install and run it unprivileged.
 sudo() {
-  [[ $# == 3 && $1 == setcap && $2 == cap_net_bind_service=+ep ]]
-  [[ $3 == "$CADDY_CF_DIR/caddy-cf.new" ]]
-  printf granted > "$HOME/capability"
+  [[ $1 == install ]]
+  printf '%s\n' "${@: -1}" >> "$HOME/installed"
+  "$@"
 }
 need_sudo() { :; }
 """
 
 
-@pytest.mark.parametrize("first_port", [0, 443, 1024])
-def test_caddy_build_grants_bind_permission_when_required(
-    linux: Shell, first_port: int
-) -> None:
+def test_caddy_build_installs_a_root_owned_binary(linux: Shell) -> None:
     result = linux(
-        f"FIRST_PORT={first_port}\n"
-        + CADDY_BUILD_STUBS
+        CADDY_BUILD_STUBS
         + r"""
 build_caddy_cf
-test -x "$CADDY_CF_DIR/caddy-cf"
-test ! -e "$CADDY_CF_DIR/caddy-cf.new"
-if [[ $FIRST_PORT -gt 443 ]]; then
-  test -s "$HOME/capability"
-else
-  test ! -e "$HOME/capability"
-fi
+test -x "$CADDY_LAB_LIB/caddy"
+[[ $(cat "$HOME/installed") == "$CADDY_LAB_LIB/caddy"$'\n'"$CADDY_LAB_LIB/stamp" ]]
 """
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -236,13 +210,12 @@ fi
 
 def test_caddy_build_skips_an_unchanged_module(linux: Shell) -> None:
     result = linux(
-        "FIRST_PORT=0\n"
-        + CADDY_BUILD_STUBS
+        CADDY_BUILD_STUBS
         + r"""
 build_caddy_cf
 build_caddy_cf
 [[ $(cat "$HOME/builds") == built ]]
-printf 'stale\n' > "$CADDY_CF_DIR/stamp"
+printf 'stale\n' > "$CADDY_LAB_LIB/stamp"
 build_caddy_cf
 [[ $(cat "$HOME/builds") == builtbuilt ]]
 """

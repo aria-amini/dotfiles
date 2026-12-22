@@ -1,9 +1,7 @@
 **/__pycache__
 {{ $host := includeTemplate "host-kind" (dict "os" .chezmoi.os "osrelease" (get .chezmoi.kernel "osrelease" | default "")) -}}
 {{ if eq $host "mac" }}
-.config/caddy-lab
 .config/pitchfork/config.toml
-.local/bin/caddy-start
 .local/bin/caddy-health
 .agents/skills/tailnet-publish
 {{ else if ne $host "linux" }}
@@ -26,6 +24,7 @@
 {{ if ne $host "linux" }}
 .local/bin/chrome-devtools-mcp-headless
 .config/systemd/user/agent-browser*
+.config/systemd/user/career-ops-scan.*
 {{ end }}
 {{ if eq (includeTemplate "omarchy" .chezmoi) "true" }}
 # Omarchy themes Ghostty and tunes it for Hyprland, and its .bash_profile loads
