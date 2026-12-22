@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Runs one command with a temporary OpenBao root token, then revokes it.
+#   sudo /usr/local/lib/openbao/with-root bao policy list
+# Reads the unseal key from the terminal, or from stdin when piped. Only root
+# can reach the admin socket, the one listener that allows this.
+set -euo pipefail
+unset BAO_TOKEN
+
+socket=/var/lib/openbao/admin.sock
+api() { curl --silent --fail-with-body --unix-socket "$socket" "$@"; }
+
+if [[ -t 0 ]]; then
+  read -rsp 'Unseal key: ' key
+  printf '\n' >&2
+else
+  # A key pasted without a final newline still counts.
+  read -r key || [[ -n $key ]]
+fi
+key="${key//[[:space:]]/}"
+
+attempt="$(api -X PUT -d '{}' http://localhost/v1/sys/generate-root/attempt)"
+# However this ends, leave no root token and no half-finished attempt, which
+# would block the next run.
+finish() {
+  if [[ -n ${BAO_TOKEN:-} ]]; then
+    bao token revoke -self > /dev/null
+  else
+    api -X DELETE http://localhost/v1/sys/generate-root/attempt
+  fi
+}
+trap finish EXIT
+nonce="$(jq -r .nonce <<< "$attempt")"
+otp="$(jq -r .otp <<< "$attempt")"
+# The key goes through stdin, never a command line other users could read.
+encoded="$(jq -Rn --arg nonce "$nonce" '{key: input, nonce: $nonce}' <<< "$key" \
+  | api -X PUT -d @- http://localhost/v1/sys/generate-root/update | jq -r .encoded_token)"
+unset key
+[[ -n $encoded && $encoded != null ]] || { printf 'with-root: root generation did not complete\n' >&2; exit 1; }
+
+# Decode here: `bao operator generate-root -decode` asks the API for status
+# through an endpoint the admin socket refuses. The token is the base64 of the
+# token XOR the OTP. Values go through the environment, not the command line.
+BAO_TOKEN="$(ENCODED="$encoded" OTP="$otp" python3 -c '
+import base64, os
+encoded = os.environ["ENCODED"]
+token = base64.b64decode(encoded + "=" * (-len(encoded) % 4))
+print(bytes(a ^ b for a, b in zip(token, os.environ["OTP"].encode())).decode())')"
+unset encoded otp
+export BAO_ADDR="unix://$socket" BAO_TOKEN
+"$@"

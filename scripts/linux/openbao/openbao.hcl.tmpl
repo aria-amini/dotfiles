@@ -1,0 +1,27 @@
+# Rendered to /etc/openbao/openbao.hcl by the setup's OpenBao step. The Arch
+# package's openbao.service runs it as the openbao system account, so agents
+# reach OpenBao only through its API, where approvals apply.
+ui = true
+api_addr = "https://{{ .proxy.vault }}"
+cluster_addr = "http://127.0.0.1:8201"
+
+storage "raft" {
+  path = "/var/lib/openbao/raft"
+  # The Raft ID this node was created with. Changing it needs a Raft recovery.
+  node_id = "lab"
+}
+
+# Loopback only. Caddy serves it at https://{{ .proxy.vault }} on the tailnet.
+listener "tcp" {
+  address     = "127.0.0.1:8200"
+  tls_disable = true
+}
+
+# Break-glass admin access, for root only: the one place that can make a
+# temporary root token from the unseal key (OpenBao refuses it on the API
+# listener). See scripts/linux/openbao/README.md.
+listener "unix" {
+  address     = "/var/lib/openbao/admin.sock"
+  socket_mode = "0600"
+  disable_unauthed_generate_root_endpoints = false
+}
