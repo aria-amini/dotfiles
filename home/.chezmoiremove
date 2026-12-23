@@ -1,5 +1,5 @@
-# Paths these dotfiles used to deploy. Delete this file once every machine has
-# applied it.
+# Paths these dotfiles used to deploy. Only the MacBook may still have them:
+# delete this file once it has applied this.
 .agents/skills/browser
 .agents/skills/data-ssot
 .agents/skills/file-pr/scripts
@@ -8,9 +8,6 @@
 .config/yazi/package.toml
 .markdownlint.json
 .config/nix/nix.conf
-.config/systemd/user/agent-browser*
-.local/bin/caddy-health
-.local/bin/chrome-devtools-mcp-headless
 .local/bin/pitchfork-register
 {{- /* My old t3 script. T3 Code writes its own command to the same path, so
      remove the file only while it is still the script. */ -}}

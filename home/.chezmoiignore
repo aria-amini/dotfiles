@@ -1,17 +1,14 @@
-**/__pycache__
 {{ if eq .chezmoi.os "darwin" }}
-.config/pitchfork/config.toml
+# Only the home server runs these.
 .agents/skills/tailnet-publish
+.config/pitchfork
+.config/systemd
 {{ else if eq .chezmoi.os "windows" }}
 **
 !.ssh{,/**}
 !.config
 !.config/wezterm{,/**}
-{{ end }}
-{{ if ne .chezmoi.os "linux" }}
-.config/systemd/user/career-ops-scan.*
-{{ end }}
-{{ if eq (get (get .chezmoi "osRelease" | default dict) "id" | default "") "omarchy" }}
+{{ else if eq .chezmoi.osRelease.id "omarchy" }}
 # Omarchy themes Ghostty and tunes it for Hyprland. Keep its copy.
 .config/ghostty/config
 {{ end }}
