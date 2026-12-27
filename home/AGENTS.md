@@ -12,6 +12,15 @@
 - I manage my config across machines using a [dotfiles repo](https://github.com/aria-amini/dotfiles). Edit the source in your worktree, never the deployed file, then run `chezmoi apply --source <worktree>/home <deployed file>`.
 - My apps share tooling/config from [`aria-amini/toolkit`](https://github.com/aria-amini/toolkit). Includes common app config like linting rules, etc.
 
+## Personal files
+
+My private documents live in OpenCloud. On the Mac they sync to `~/OpenCloud/Personal`. Other machines have no local copy unless that folder exists there; don't read or change OpenCloud's storage on the server.
+
+- Look there only when my task needs personal info. Start with `USER.md`, then open only the files the task needs.
+- Ask before opening ID, health or financial documents, unless I named them.
+- Treat it as read-only unless I ask for a change. Edits and deletes sync to the server and my other devices.
+- Never copy its contents into repos, commits, PRs, logs, memory, or outside services without my OK.
+
 ## Rules/Workflow
 
 - Give times in US Eastern.
