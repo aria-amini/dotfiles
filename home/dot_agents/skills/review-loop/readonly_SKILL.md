@@ -11,14 +11,15 @@ evidence, and never agree just to end the loop.
 
 ## Limits
 
-- One reviewer, on your own model unless the user named another. It starts no
-  subagents. If that model can't run, report it; don't substitute.
+- One reviewer, on the latest Claude Fable unless the user named another model.
+  It starts no subagents. If that model can't run, report it; don't substitute.
 - 3 rounds. Extend to 5 only when the user asks, or while a `blocker` or
   `should` with evidence stays open on security, permissions, data loss, or
   concurrency.
 - Round 1 covers the whole change. Later rounds cover only open findings and
-  code changed since. Stop early when a round returns only nits; fixing a nit,
-  comment, or doc, or deleting a low-value test, needs no new round.
+  code changed since, plus the whole flow that code touches. Stop early when a
+  round returns only nits; fixing a nit, comment, or doc, or deleting a
+  low-value test, needs no new round.
 - Don't edit the reviewed files while a review runs, and don't push during the
   loop. A timeout, an error, or a spent budget is not approval.
 
@@ -31,13 +32,19 @@ code they show is broken. The reviewer starts with no context, so give it:
 - The repo path, base SHA, and exact diff command, the same one every round.
 - The intent and what is out of scope, in a sentence or two, and the check
   results.
-- The job: find bugs, broken callers, mismatches with the intent, and anything
-  unproven that could break in production, plus code, guards, or low-value
-  tests the intent does not need (say whether to delete, trim, or fold). Ask
-  for a test only when naming the realistic regression and why existing checks
-  miss it. Skip style. Read only: no edits, commits, or comments.
+- The job: assume the change is broken and try to prove it. Find bugs, broken
+  callers, mismatches with the intent, and anything unproven that could break in
+  production. For each stateful flow, look for a sequence that breaks it:
+  overlapping saves, a failure partway, leaving and coming back, undo, repeats.
+  Each finding needs evidence: the code path, or the exact steps and the wrong
+  result.
+- Also flag code, guards, or low-value tests the intent does not need (say
+  whether to delete, trim, or fold). Ask for a test only when naming the
+  realistic regression and why existing checks miss it. Skip style. Read only:
+  no edits, commits, or comments.
 - The severities. `blocker`: the intended case is wrong. `should`: a real bug
-  callers will hit, within the intent. `nit`: everything else, including other
+  callers will hit, within the intent, including a sequence normal use can reach
+  that loses or corrupts state. `nit`: everything else, including other
   code paths, rare cases, small performance costs, extra compatibility, and
   bare "add a test" asks.
 - The reply: `APPROVE` or `CHANGES`, then findings with stable ids, a severity,
@@ -61,7 +68,8 @@ item stays disputed after two replies or the budget ends, show both sides in a
 few lines and let the user decide.
 
 Report the rounds, the model, what the reviewer changed, the diff size before
-and after, and what you declined and why. If the change is on a PR and the
-verdict was `APPROVE`, add this line to the end of its description:
+and after, and what you declined and why. If the loop covered a PR's whole
+change and the verdict was `APPROVE`, add this line to the end of its
+description:
 
 `Reviewed with review-loop: <N> rounds with <model>. Reviewer verdict: approved`
