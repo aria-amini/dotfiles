@@ -88,7 +88,12 @@ newer than the latest push. Verify each finding against the source. Fix real
 ones in `[review]` commits, prove each fix, and push once per review. Dismiss
 the rest with a one-line reason that leads with the conclusion and cites the
 code or check, with no secrets or private details. Resolve each thread after
-your reply posts.
+your reply, and after the push if you fixed it.
+
+Before pushing fixes that change behavior, put the batch through `review-loop`
+with the pushed head as its base, covering the whole flow each fix touches. A
+bug caught here saves another CodeRabbit round. Settle disputed items yourself;
+if the loop can't run or a real bug stays open, stop at the gate and report it.
 
 Review loops grow a PR one cheap-looking fix at a time. Prefer the fix that
 deletes or narrows code. Decline unneeded tests (cite the repo's testing bar),
