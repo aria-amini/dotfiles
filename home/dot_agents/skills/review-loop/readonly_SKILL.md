@@ -43,10 +43,10 @@ code they show is broken. The reviewer starts with no context, so give it:
   realistic regression and why existing checks miss it. Skip style. Read only:
   no edits, commits, or comments.
 - The severities. `blocker`: the intended case is wrong. `should`: a real bug
-  callers will hit, within the intent, including a sequence normal use can reach
-  that loses or corrupts state. `nit`: everything else, including other
-  code paths, rare cases, small performance costs, extra compatibility, and
-  bare "add a test" asks.
+  callers will hit, within the intent, or any sequence normal use can reach,
+  however rare, where the change loses or corrupts state. `nit`: everything
+  else, including other code paths, rare cases, small performance costs, extra
+  compatibility, and bare "add a test" asks.
 - The reply: `APPROVE` or `CHANGES`, then findings with stable ids, a severity,
   `file:line`, the claim, and a suggested fix.
 - In later rounds, each earlier finding with your answer and evidence. Ask for
@@ -54,12 +54,12 @@ code they show is broken. The reviewer starts with no context, so give it:
 
 ## Answer
 
-Check each finding and its severity against the code yourself, whatever label
-it came with. Fix real ones with the smallest change, preferring to delete or
+Check each finding and its severity against the code yourself, whatever label it
+came with. Fix real ones with the smallest change, preferring to delete or
 narrow over a new lock, cache, helper, or option, and prove each fix. Keep a
-test only if it clears the repo's testing bar. Decline nits and out-of-scope
-findings in one line and list them as follow-ups. If the review grew the diff,
-cut before the next round.
+test only if it clears the repo's testing bar. Decline nits, and out-of-scope
+findings the change did not cause, in one line and list them as follow-ups. If
+the review grew the diff, cut before the next round.
 
 ## Finish
 
