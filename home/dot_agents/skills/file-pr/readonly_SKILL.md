@@ -11,7 +11,9 @@ belong to the `ship` skill.
 ## Open it
 
 Check whether a PR for this branch already exists. If none does, rebase onto the
-base branch. Check that the diff against it matches the goal.
+base branch. Check that the diff against it matches the goal. Unless the
+description already has its line, run `review-loop` on the whole change and put
+the line it gives you there.
 
 Stacked PRs live in one `gh stack`. When you close or replace one, unstack or
 rebuild it in the same turn: GitHub won't move a closed PR's base.

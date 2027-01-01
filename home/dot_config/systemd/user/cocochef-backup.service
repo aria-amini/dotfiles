@@ -1,0 +1,17 @@
+[Unit]
+Description=Back up cocochef's production database and check that the copy restores
+# The script, the key and the alert address live outside the dotfiles.
+ConditionPathExists=%h/.ssh/cocochef-backup
+
+[Service]
+Type=oneshot
+TimeoutStartSec=15min
+# This machine's default of 2 seconds would cut off the cleanup and the ping.
+TimeoutStopSec=2min
+# Sets PING_URL, a healthchecks.io check. It emails when a backup fails, and when
+# none reports in, such as when this server is down.
+EnvironmentFile=%h/.config/cocochef/backup.env
+# A run caught up at boot can start before the network is up.
+ExecStartPre=/usr/bin/sh -c 'until getent hosts railway.com >/dev/null; do sleep 5; done'
+ExecStart=%h/apps/cocochef/mise-tasks/backup.sh -i %h/.ssh/cocochef-backup
+ExecStopPost=/usr/bin/sh -c '[ "$SERVICE_RESULT" = success ] || fail=/fail; curl -fsS -m 10 --retry 5 -o /dev/null "$PING_URL$fail"'

@@ -21,8 +21,7 @@ Babysitting an existing PR is full stop from "Review" on. Its proof is the
 checks CI runs on the head, plus proof for each fix you push.
 
 Finish with the smallest change that works: fix the case that happened, not
-every case that could. Put large changes through `review-loop` before `file-pr`,
-and settle any item it leaves disputed yourself.
+every case that could.
 
 Either request lets you use any test method this task's proof needs, even where
 a project file says to ask first, and force-push the PR's branch with
@@ -69,11 +68,21 @@ GitHub:
 
 ## Review
 
-Request a CodeRabbit review with `@coderabbitai review` as soon as CI is green
-on the head, and again after every push, including a base merge: its approval
-must be on the head. Full stop and full send are the request, so don't ask
-first. Outside T3 Code nothing reports reviews, so re-read them yourself. Never
-use its autofix or post probe comments.
+Every PR needs a local review first, even one that skips CodeRabbit. `file-pr`
+runs it, so if the description has no `Reviewed with review-loop` line, such as
+on a PR you were handed, run `review-loop` on the whole change now. If the PR's
+own diff changed behavior after the commit that line names, run it on that.
+
+Don't run it again because rounds ran out: settle what is left yourself, by
+fixing and proving it or declining it with evidence. If a real bug stays open,
+stop at the gate and report it.
+
+Skip CodeRabbit on a PR that the repo's `AGENTS.md`, as it stands on the default
+branch, says doesn't need it. On any other, request a review with
+`@coderabbitai review` as soon as CI is green on the head, and again after every
+push, including a base merge: its approval must be on the head. Full stop and
+full send are the request, so don't ask first. Outside T3 Code nothing reports
+reviews, so re-read them yourself. Never use its autofix or post probe comments.
 
 - **Rate limited:** in the same turn, schedule one retry for the "available in N
   minutes" in its newest comment, counted from that comment's `updated_at`.
@@ -81,7 +90,8 @@ use its autofix or post probe comments.
   completed" and leave a `skipped` check, so re-read that reply while you wait.
   Request the review once more.
 - **Limited or cancelled again:** stop at the gate and report it.
-- **The user said to skip CodeRabbit:** wait for CI and any other review bot.
+- **The repo or the user said to skip CodeRabbit:** wait for CI and any other
+  review bot.
 
 Handle every unresolved thread, whenever it was opened, and checks and comments
 newer than the latest push. Verify each finding against the source. Fix real
@@ -108,7 +118,10 @@ All true on the latest commit:
 
 - Your proof covers every change in the diff.
 - Required checks are green.
-- CodeRabbit approved the head, unless the user said to skip it for this PR.
+- `review-loop` has covered the whole change and every later change in behavior,
+  except fixes you proved after its rounds ran out, and no real bug is left open.
+- CodeRabbit approved the head, unless the repo or the user said to skip it for
+  this PR.
 - Other review bots have finished, their findings are fixed or dismissed, and
   no human review still requests changes.
 - The branch is mergeable and up to date with the default branch.
