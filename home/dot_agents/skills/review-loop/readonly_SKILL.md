@@ -13,9 +13,7 @@ evidence, and never agree just to end the loop.
 
 - One reviewer, on the latest Claude Fable unless the user named another model.
   It starts no subagents. If that model can't run, report it; don't substitute.
-- 3 rounds. Extend to 5 only when the user asks, or while a `blocker` or
-  `should` with evidence stays open on security, permissions, data loss, or
-  concurrency.
+- 3 rounds at most.
 - Round 1 covers the whole change. Later rounds cover only open findings and
   code changed since, plus the whole flow that code touches. Stop early when a
   round returns only nits; fixing a nit, comment, or doc, or deleting a
@@ -69,7 +67,6 @@ few lines and let the user decide.
 
 Report the rounds, the model, what the reviewer changed, the diff size before
 and after, and what you declined and why. If the loop covered a PR's whole
-change and the verdict was `APPROVE`, add this line to the end of its
-description:
+change, put this line in its description, whatever the verdict:
 
-`Reviewed with review-loop: <N> rounds with <model>. Reviewer verdict: approved`
+`Reviewed with review-loop: <N> rounds with <model>. Reviewer verdict: <approved, or what the reviewer still disputes>`
