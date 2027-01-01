@@ -69,10 +69,11 @@ GitHub:
 
 ## Review
 
-Request a CodeRabbit review with `@coderabbitai review` as soon as CI is green
-on the head, and again after every push, including a base merge: its approval
-must be on the head. Full stop and full send are the request, so don't ask
-first. Outside T3 Code nothing reports reviews, so re-read them yourself. Never
+Skip CodeRabbit on a PR that the repo's `AGENTS.md`, as it stands on the default
+branch, says doesn't need it. On any other, request a review with
+`@coderabbitai review` as soon as CI is green on the head, and again after every
+push, including a base merge: its approval must be on the head. Full stop and
+full send are the request, so don't ask first. Outside T3 Code nothing reports reviews, so re-read them yourself. Never
 use its autofix or post probe comments.
 
 - **Rate limited:** in the same turn, schedule one retry for the "available in N
@@ -81,7 +82,8 @@ use its autofix or post probe comments.
   completed" and leave a `skipped` check, so re-read that reply while you wait.
   Request the review once more.
 - **Limited or cancelled again:** stop at the gate and report it.
-- **The user said to skip CodeRabbit:** wait for CI and any other review bot.
+- **The repo or the user said to skip CodeRabbit:** wait for CI and any other
+  review bot.
 
 Handle every unresolved thread, whenever it was opened, and checks and comments
 newer than the latest push. Verify each finding against the source. Fix real
@@ -108,7 +110,8 @@ All true on the latest commit:
 
 - Your proof covers every change in the diff.
 - Required checks are green.
-- CodeRabbit approved the head, unless the user said to skip it for this PR.
+- CodeRabbit approved the head, unless the repo or the user said to skip it for
+  this PR.
 - Other review bots have finished, their findings are fixed or dismissed, and
   no human review still requests changes.
 - The branch is mergeable and up to date with the default branch.
