@@ -67,6 +67,7 @@ few lines and let the user decide.
 
 Report the rounds, the model, what the reviewer changed, the diff size before
 and after, and what you declined and why. If the loop covered a PR's whole
-change, put this line in its description, whatever the verdict:
+change, put this line in its description, whatever the verdict, and update it
+after a later loop. The SHA is the commit the loop ended on, with its fixes in:
 
-`Reviewed with review-loop: <N> rounds with <model>. Reviewer verdict: <approved, or what the reviewer still disputes>`
+`Reviewed with review-loop at <short SHA>: <N> rounds with <model>. Reviewer verdict: <approved, or what the reviewer still disputes>`

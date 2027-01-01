@@ -70,10 +70,12 @@ GitHub:
 
 Every PR needs a local review first, even one that skips CodeRabbit. `file-pr`
 runs it, so if the description has no `Reviewed with review-loop` line, such as
-on a PR you were handed, run `review-loop` on the whole change now. Don't run it
-again because rounds ran out: settle what is left yourself, by fixing and
-proving it or declining it with evidence. If a real bug stays open, stop at the
-gate and report it.
+on a PR you were handed, run `review-loop` on the whole change now. If the PR's
+own diff changed behavior after the commit that line names, run it on that.
+
+Don't run it again because rounds ran out: settle what is left yourself, by
+fixing and proving it or declining it with evidence. If a real bug stays open,
+stop at the gate and report it.
 
 Skip CodeRabbit on a PR that the repo's `AGENTS.md`, as it stands on the default
 branch, says doesn't need it. On any other, request a review with
@@ -116,8 +118,8 @@ All true on the latest commit:
 
 - Your proof covers every change in the diff.
 - Required checks are green.
-- `review-loop` has covered the whole change and every later fix that changes
-  behavior, with no real bug left open.
+- `review-loop` has covered the whole change and every later change in behavior,
+  except fixes you proved after its rounds ran out, and no real bug is left open.
 - CodeRabbit approved the head, unless the repo or the user said to skip it for
   this PR.
 - Other review bots have finished, their findings are fixed or dismissed, and
