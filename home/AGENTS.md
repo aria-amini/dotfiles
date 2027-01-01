@@ -10,7 +10,22 @@
 
 - I prefer remote development. I have a 24/7 Omarchy Home Server that can be SSH'ed into with `ssh home-server` and is the main device I do coding tasks on. For my personal devices, I have a Desktop PC, a MacBook Pro, and my iPhone which I typically use to connect as clients with T3 code. To share documents with me, use the `tailnet-publish` skill otherwise I can't access localhost links.
 - I manage my config across machines using a [dotfiles repo](https://github.com/aria-amini/dotfiles). Edit the source in your worktree, never the deployed file, then run `chezmoi apply --source <worktree>/home <deployed file>`.
-- My apps share tooling/config from [`aria-amini/toolkit`](https://github.com/aria-amini/toolkit). Includes common app config like linting rules, etc.
+
+## Other Repos
+
+The dotfiles repo is my Home Repo: start work that spans repos there, and keep
+shared skills and rules there. Before working in a repo below, read its
+`AGENTS.md`, or its README if it has none.
+
+- cocochef (recipe app, web and iPhone): `~/apps/cocochef`. Clone from https://github.com/aria-amini/cocochef if missing.
+- imdbgraph (TV episode ratings graphs): `~/apps/imdbgraph`. Clone from https://github.com/aria-amini/imdbgraph if missing.
+- portfolio (my portfolio site): `~/apps/portfolio`. Clone from https://github.com/aria-amini/portfolio if missing.
+- pc-tune-ups (static site for PC Tune-Ups): `~/apps/pc-tune-ups`. Clone from https://github.com/aria-amini/pc-tune-ups if missing.
+- toolkit (app templates and the `@aamini/config` package my apps share): `~/apps/toolkit`. Clone from https://github.com/aria-amini/toolkit if missing. Fix shared app config and template text here, not in each app.
+- infra (OpenBao on Railway, which holds every app's secrets): `~/apps/infra`. Clone from https://github.com/aria-amini/infra if missing.
+- minecraft (modded Minecraft server): `~/apps/minecraft`. Clone from https://github.com/aria-amini/minecraft-server if missing.
+- career-ops (third-party tool, not mine): `~/apps/career-ops`. Clone from https://github.com/career-ops-hq/career-ops if missing. Don't push to it; my data goes in career-data.
+- career-data (my private data for career-ops): `~/apps/career-data`. Clone from https://github.com/aria-amini/career-data if missing. Never copy its contents into another repo.
 
 ## Personal files
 
