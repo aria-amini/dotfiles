@@ -37,6 +37,10 @@ Open a real PR, not a draft, so review bots run.
 
 ## Get CI green
 
+Where the repo's `AGENTS.md` has a local command take CI's place, run that before
+opening the PR and again after each change, and put its result in Verification.
+Don't wait for CI there.
+
 Fix real CI failures, and tell them apart from infrastructure flakes. Stop when
 the required checks pass on the latest push.
 

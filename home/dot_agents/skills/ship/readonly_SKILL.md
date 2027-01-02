@@ -78,7 +78,8 @@ fixing and proving it or declining it with evidence. If a real bug stays open,
 stop at the gate and report it.
 
 Skip CodeRabbit on a PR that the repo's `AGENTS.md`, as it stands on the default
-branch, says doesn't need it. On any other, request a review with
+branch, says doesn't need it. On one where it says CodeRabbit is advisory,
+follow "Advisory CodeRabbit" below. On any other, request a review with
 `@coderabbitai review` as soon as CI is green on the head, and again after every
 push, including a base merge: its approval must be on the head. Full stop and
 full send are the request, so don't ask first. Outside T3 Code nothing reports
@@ -92,6 +93,12 @@ reviews, so re-read them yourself. Never use its autofix or post probe comments.
 - **Limited or cancelled again:** stop at the gate and report it.
 - **The repo or the user said to skip CodeRabbit:** wait for CI and any other
   review bot.
+
+**Advisory CodeRabbit:** request one review. Fix its real critical and major
+findings before merging, and list the rest as follow-ups. Request a second and
+last review only if the first found a real critical or major bug, or the fixes
+touched server code, data or sign-in. Don't wait for its approval. If it is rate
+limited or skips the PR, tell the user and let them choose whether to wait.
 
 Handle every unresolved thread, whenever it was opened, and checks and comments
 newer than the latest push. Verify each finding against the source. Fix real
@@ -117,11 +124,14 @@ second round on the same code.
 All true on the latest commit:
 
 - Your proof covers every change in the diff.
-- Required checks are green.
+- Required checks are green. Where the repo's `AGENTS.md` has a local command take
+  CI's place, that command passed on this commit instead, with the default
+  branch merged in, and CI isn't red on the default branch.
 - `review-loop` has covered the whole change and every later change in behavior,
   except fixes you proved after its rounds ran out, and no real bug is left open.
 - CodeRabbit approved the head, unless the repo or the user said to skip it for
-  this PR.
+  this PR or it is advisory there, which leaves no real critical or major
+  finding open.
 - Other review bots have finished, their findings are fixed or dismissed, and
   no human review still requests changes.
 - The branch is mergeable and up to date with the default branch.
