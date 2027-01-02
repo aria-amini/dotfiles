@@ -91,14 +91,15 @@ reviews, so re-read them yourself. Never use its autofix or post probe comments.
   completed" and leave a `skipped` check, so re-read that reply while you wait.
   Request the review once more.
 - **Limited or cancelled again:** stop at the gate and report it.
-- **The repo or the user said to skip CodeRabbit:** wait for CI and any other
-  review bot.
+- **The repo or the user said to skip CodeRabbit:** wait for any other review
+  bot, and for CI unless a local command takes its place.
 
 **Advisory CodeRabbit:** request one review. Fix its real critical and major
 findings before merging, and list the rest as follow-ups. Request a second and
-last review only if the first found a real critical or major bug, or the fixes
-touched server code, data or sign-in. Don't wait for its approval. If it is rate
-limited or skips the PR, tell the user and let them choose whether to wait.
+last review only if the first found a real critical or major bug, or you fixed
+something in server code, data or sign-in. Wait for each review you request, but
+not for approval. The cases above don't apply: if it is rate limited, cancelled
+or skips the PR, tell the user and let them choose whether to wait.
 
 Handle every unresolved thread, whenever it was opened, and checks and comments
 newer than the latest push. Verify each finding against the source. Fix real
@@ -124,14 +125,15 @@ second round on the same code.
 All true on the latest commit:
 
 - Your proof covers every change in the diff.
-- Required checks are green. Where the repo's `AGENTS.md` has a local command take
-  CI's place, that command passed on this commit instead, with the default
-  branch merged in, and CI isn't red on the default branch.
+- Required checks are green. Where the repo's `AGENTS.md`, as it stands on the
+  default branch, has a local command take CI's place for a PR to this base, that
+  command passed on this commit instead, and CI isn't red on the default branch
+  unless this PR is the fix.
 - `review-loop` has covered the whole change and every later change in behavior,
   except fixes you proved after its rounds ran out, and no real bug is left open.
 - CodeRabbit approved the head, unless the repo or the user said to skip it for
-  this PR or it is advisory there, which leaves no real critical or major
-  finding open.
+  this PR. Where it is advisory, the reviews you requested have finished and no
+  real critical or major finding is open.
 - Other review bots have finished, their findings are fixed or dismissed, and
   no human review still requests changes.
 - The branch is mergeable and up to date with the default branch.
@@ -140,7 +142,7 @@ All true on the latest commit:
 Right before merging, fetch, check the gate again, stop the worktree's services,
 and copy out untracked files you still need (see "Cleanup"). If base commits
 that landed after the last green run touch this PR's files, merge the base in
-and wait for green again. Squash-merge, and never use `--admin` or another
+and wait for green, or run the local command, again. Squash-merge, and never use `--admin` or another
 bypass.
 
 For a stack, `gh stack merge <pr> --yes --squash` merges every PR up to `<pr>`
