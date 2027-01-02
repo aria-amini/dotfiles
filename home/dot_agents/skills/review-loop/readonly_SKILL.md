@@ -16,11 +16,10 @@ evidence, and never agree just to end the loop.
 - Three reviewers at once when round 1 covers a whole change that is risky: it
   touches sign-in, permissions, private or saved data, migrations, or rules that
   several features or apps share. Give all three the same brief, and don't tell
-  them about each other. Two run on Fable, and one on Codex's strongest model
-  through `delegate_task`, told to start no subagents. If one can't run or
-  returns nothing, say so and go on without it, as long as
-  one on Fable answered. Later rounds, and reviews of
-  fixes alone, go back to one reviewer on Fable.
+  them about each other. Two run on Fable and one on the latest Claude Opus, as
+  another model catches other bugs. If one can't run or returns nothing, say so
+  and go on without it, as long as one on Fable answered. Later rounds, and
+  reviews of fixes alone, go back to one reviewer on Fable.
 - 3 rounds at most.
 - Round 1 covers the whole change. Later rounds cover only open findings and
   code changed since, plus the whole flow that code touches. Stop early when a
