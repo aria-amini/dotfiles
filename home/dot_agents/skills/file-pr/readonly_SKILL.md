@@ -5,7 +5,8 @@ description: Open a PR and get its CI green. Use when the user asks to file, ope
 
 # File PR
 
-The PR is open, every change is pushed, and CI is green. Review and merging
+The PR is open, every change is pushed, and CI, or the local command that takes
+its place, has passed. Review and merging
 belong to the `ship` skill.
 
 ## Open it
@@ -37,7 +38,12 @@ Open a real PR, not a draft, so review bots run.
 
 ## Get CI green
 
-Fix real CI failures, and tell them apart from infrastructure flakes. Stop when
+Where the repo's `AGENTS.md`, as it stands on the default branch, has a local
+command take CI's place for a PR to this base, run that before opening the PR and
+after each change. You're done when it passes on the latest push, and Verification
+says on which commit: don't wait for CI on that PR.
+
+On any other PR, fix real CI failures, and tell them apart from infrastructure flakes. Stop when
 the required checks pass on the latest push.
 
 Never write your own polling loop. Every watcher on a GitHub account shares one
