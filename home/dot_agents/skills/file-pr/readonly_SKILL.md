@@ -40,8 +40,8 @@ Open a real PR, not a draft, so review bots run.
 
 Where the repo's `AGENTS.md`, as it stands on the default branch, has a local
 command take CI's place for a PR to this base, run that before opening the PR and
-after each change. You're done when it passes on the latest push: don't wait for
-CI on that PR.
+after each change. You're done when it passes on the latest push, and Verification
+says on which commit: don't wait for CI on that PR.
 
 On any other PR, fix real CI failures, and tell them apart from infrastructure flakes. Stop when
 the required checks pass on the latest push.

@@ -132,7 +132,8 @@ All true on the latest commit:
 - `review-loop` has covered the whole change and every later change in behavior,
   except fixes you proved after its rounds ran out, and no real bug is left open.
 - CodeRabbit approved the head, unless the repo or the user said to skip it for
-  this PR. Where it is advisory, the reviews you requested have finished and no
+  this PR. Where it is advisory, the reviews you requested have finished, or
+  the user said not to wait, and no
   real critical or major finding is open.
 - Other review bots have finished, their findings are fixed or dismissed, and
   no human review still requests changes.
